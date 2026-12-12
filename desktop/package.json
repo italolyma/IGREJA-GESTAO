@@ -1,0 +1,65 @@
+{
+  "name": "painel-midia-iasd",
+  "productName": "Painel da Mídia IASD",
+  "version": "1.7.0",
+  "description": "Painel da mídia - IASD Central de Imperatriz",
+  "author": "IASD Central de Imperatriz",
+  "main": "bootstrap.js",
+  "build": {
+    "appId": "br.iasd.central.imperatriz.painel",
+    "productName": "Painel da Mídia IASD",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "versao.json",
+      "bootstrap.js",
+      "main.js",
+      "preload.js",
+      "offline.html",
+      "build/icon.png"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Painel da Mídia",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "artifactName": "Painel-da-Midia-IASD-Setup-${version}.exe"
+    },
+    "extraResources": [
+      {
+        "from": "bin",
+        "to": "bin",
+        "filter": [
+          "*.exe",
+          "*.dll",
+          "*.txt"
+        ]
+      }
+    ]
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
+    "resedit": "^2.0.3"
+  },
+  "dependencies": {
+    "jszip": "3.10.1"
+  }
+}

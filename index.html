@@ -560,6 +560,13 @@ function Pareamento({ onPessoal }) {
     <p class="alt"><a href="#" class="mut" onClick=${e => { e.preventDefault(); onPessoal(); }}>Entrar com uma conta pessoal</a></p>
   </div></div>`;
 }
+function ProgramaVersao() {
+  const [v, setV] = useState("");
+  useEffect(() => { window.iasdDispositivo.versaoPrograma().then(setV).catch(() => {}); }, []);
+  return html`<div class="card"><h3>Programa da mídia</h3>
+    <div class="row between"><span class="mut">Versão instalada: <b>${v || "…"}</b></span>
+    <button class="btn sm" onClick=${() => window.iasdDispositivo.atualizarPrograma()}>⟳ Atualizar programa</button></div></div>`;
+}
 function Dispositivos() {
   const a = useApp();
   const [lista, setLista] = useState([]);
@@ -1326,6 +1333,7 @@ function PainelMidia({ ev, onClose }) {
     <div class="pmh">
       <h2>${ev.titulo} <span style="font-weight:400;color:#7b7a75;font-size:15px;font-family:Inter,sans-serif">· ${fmtDia(ev.inicio)}</span></h2>
       <div class="pmclock">${hm}</div>
+      ${window.iasdDispositivo && window.iasdDispositivo.atualizarPrograma && html`<button class="pmf fx" title="Procura e instala a versão nova do programa" onClick=${() => window.iasdDispositivo.atualizarPrograma()}>⟳ Atualizar programa</button>`}
       <button class="pmf" disabled=${!!exp} title="Gera um arquivo para abrir no Louvor JA em Importar Avulsa" onClick=${async () => {
         try { setExp("Preparando…"); const r = await exportarLouvorJA(a, ev, setExp); if (r.falhas.length) a.notify("Não consegui baixar: " + r.falhas.join(" · "), true); else a.notify(r.n + " itens prontos para o Louvor JA"); }
         catch (e) { a.notify(e.message, true); } finally { setExp(null); } }}>${exp || "⬇ Louvor JA"}</button>
@@ -1637,6 +1645,7 @@ function Perfil() {
       <button class="btn sec" onClick=${() => setApar(true)}>Configurar</button></div>`}
     ${apar && html`<${AparenciaForm} onClose=${() => setApar(false)} />`}
     ${a.isAdmin && html`<${Dispositivos} />`}
+    ${window.iasdDispositivo && window.iasdDispositivo.atualizarPrograma && html`<${ProgramaVersao} />`}
     <button class="btn err" style="width:100%" onClick=${() => sb.auth.signOut()}>Sair</button>
   `;
 }

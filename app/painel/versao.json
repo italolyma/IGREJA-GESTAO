@@ -1,0 +1,23 @@
+{
+  "versao": "1.7.0",
+  "minimoInstalador": "1.7.0",
+  "novidades": "Botão Atualizar programa",
+  "arquivos": [
+    {
+      "nome": "main.js",
+      "sha256": "782acd40e5b0742c2e03bb946b7ded78b4e9aa98c8c4e636c557ccc9b8df2325"
+    },
+    {
+      "nome": "preload.js",
+      "sha256": "d83583d37e8b39f6fdf7741881404b8782750b189ae8cc4cb8a66ef6acf3096e"
+    },
+    {
+      "nome": "offline.html",
+      "sha256": "2dcb76d3f71b25a799e7d68e9ba3f3eda460c02fda855fe5293000c81bb2d67e"
+    },
+    {
+      "nome": "build/icon.png",
+      "sha256": "3b8ed5de2eff36cc18f50092e245327290d813eece7dc591c65ca6c17476b7c4"
+    }
+  ]
+}
