@@ -355,6 +355,7 @@ input,select,textarea{background:#fff;border-color:transparent}
 .rap .rapl{padding:3px 0}
 .rap input{padding:7px 8px;font-size:14px;margin:0}
 @media (max-width:600px){.rap .raph{display:none}.rap .rapl{grid-template-columns:84px 1fr 60px;border-bottom:1px solid var(--borda);padding:6px 0}.rap .rapl input:nth-child(2){grid-column:2/4}.rap .rapl input:nth-child(3){grid-column:1/3}}
+.raphr{position:relative}.raphr .prev{position:absolute;right:28px;top:50%;transform:translateY(-50%);border:0;background:#eef2fb;color:var(--azul);font-size:12px;font-weight:600;border-radius:6px;padding:2px 6px;cursor:pointer}
 .cd{position:relative}
 .cd.ev::after{content:"";position:absolute;bottom:13%;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:currentColor}
 </style>
@@ -398,6 +399,23 @@ const FUNCOES_PADRAO = ["ANCIÃO DO MÊS", "ANCIÃO DO DIA", "GESTÃO DE CULTO",
 const SECOES_PADRAO = ["08:45 BOAS-VINDAS", "09:00 ESCOLA SABATINA", "10:00 CULTO DIVINO"];
 const RED = /^(HINO|V[ÍI]DEO|SLIDE|(?:\d[ªa]\s*)?MENS(?:AGEM|\.)?\s*MUSICAL)/i;
 const marca = t => { const m = t.match(RED); return m ? html`<span class="pred">${m[0]}</span>${t.slice(m[0].length)}` : t; };
+// ===== horários encadeados: cada item começa quando o anterior termina (horário + duração) =====
+function finais(lista) {
+  let fimAnt = "";
+  return lista.map(i => { const ini = i.horario || fimAnt; const fim = ini && i.duracao_min ? somaMin(ini, i.duracao_min) : ""; fimAnt = fim; return { ini, fim }; });
+}
+// depois de mudar horário/duração: os itens seguintes que estavam "na sequência" acompanham;
+// itens com horário fixo diferente (ex.: 10:00 Culto Divino) não são mexidos
+async function cascata(antes, depois) {
+  const A = finais(antes); const lista = depois.map(i => ({ ...i })); const mudou = [];
+  for (let j = 1; j < lista.length; j++) {
+    const it = lista[j]; if (!it.horario) continue;
+    const D = finais(lista);
+    if (A[j - 1].fim && it.horario === A[j - 1].fim && D[j - 1].fim && D[j - 1].fim !== it.horario) { it.horario = D[j - 1].fim; mudou.push(it); }
+  }
+  await Promise.all(mudou.filter(i => i.id !== "novo").map(i => sb.from("programa_itens").update({ horario: i.horario }).eq("id", i.id)));
+  return mudou.length;
+}
 function CampoSugestao({ value, onInput, opcoes, ...props }) {
   const [foco, setFoco] = useState(false);
   const v = (value || "").trim().toLowerCase();
@@ -924,10 +942,10 @@ function Programa({ ev }) {
             ${anx.map(x => html`<${AnexoLinha} key=${x.id} x=${x} />`)}
             <button class="btn sec sm" style="margin-top:6px;padding:4px 9px" onClick=${() => setAnexarEm(i.id)}>+ arquivo / link</button>
           </div></div>
-          ${a.isLider && html`<button class="ins" title="Inserir um item aqui" onClick=${() => setEditItem({ evento_id: ev.id, titulo: "", depoisDe: i.id, ordem: i.ordem + 1, secao: (itens[n + 1] && itens[n + 1].secao === i.secao ? i.secao : i.secao) || "", horario: somaMin(i.horario, i.duracao_min) })}><span>+ inserir aqui</span></button>`}</${React.Fragment}>`;
+          ${a.isLider && html`<button class="ins" title="Inserir um item aqui" onClick=${() => setEditItem({ evento_id: ev.id, titulo: "", depoisDe: i.id, ordem: i.ordem + 1, secao: (itens[n + 1] && itens[n + 1].secao === i.secao ? i.secao : i.secao) || "", horario: finais(itens)[n].fim })}><span>+ inserir aqui</span></button>`}</${React.Fragment}>`;
       })}
       ${a.isLider && itens.length > 0 && html`<div class="row" style="margin-top:10px;border-top:1px solid var(--borda);padding-top:10px">
-        <button class="btn sm" onClick=${() => setEditItem({ evento_id: ev.id, titulo: "", ordem: (ult?.ordem || 0) + 1, secao: ult?.secao || "", horario: somaMin(ult?.horario, ult?.duracao_min) })}>+ Item</button>
+        <button class="btn sm" onClick=${() => setEditItem({ evento_id: ev.id, titulo: "", ordem: (ult?.ordem || 0) + 1, secao: ult?.secao || "", horario: (finais(itens)[itens.length - 1] || {}).fim || "" })}>+ Item</button>
         <button class="btn sec sm" onClick=${() => setSalvarM(true)}>Salvar como modelo</button></div>`}
     </div>`}
 
@@ -954,17 +972,21 @@ function EdicaoRapida({ ev, itens }) {
     else { const v = valor.trim() || null; if (v === (i[campo] || null)) return; if (campo === "titulo" && !v) return; dados = { [campo]: v }; }
     setSalvando(n => n + 1);
     const { error } = await sb.from("programa_itens").update(dados).eq("id", i.id);
-    setSalvando(n => n - 1);
-    if (error) a.notify(error.message, true); else a.load();
+    let n = 0;
+    if (!error && (campo === "horario" || campo === "duracao_min")) n = await cascata(itens, itens.map(x => x.id === i.id ? { ...x, ...dados } : x));
+    setSalvando(k => k - 1);
+    if (error) a.notify(error.message, true); else { if (n) a.notify(n + (n > 1 ? " horários seguintes ajustados" : " horário seguinte ajustado")); a.load(); }
   }
+  const prev = finais(itens);
   let sec = null;
   return html`<div class="card rap">
-    <div class="mut" style="margin-bottom:8px">Altere direto na lista — cada campo é salvo quando você sai dele. ${salvando ? "Salvando…" : "✓ Tudo salvo"}</div>
+    <div class="mut" style="margin-bottom:8px">Altere direto na lista — cada campo é salvo quando você sai dele. Ao mudar uma duração ou horário, os itens seguintes que estão em sequência acompanham. ${salvando ? "Salvando…" : "✓ Tudo salvo"}</div>
     <div class="raph"><span>Hora</span><span>Parte do programa</span><span>Responsável</span><span>Min</span></div>
-    ${itens.map(i => { const cab = i.secao && i.secao !== sec; if (i.secao) sec = i.secao; const r = i.responsavel_id ? a.nome(i.responsavel_id) : (i.responsavel_nome || "");
+    ${itens.map((i, k) => { const cab = i.secao && i.secao !== sec; if (i.secao) sec = i.secao; const r = i.responsavel_id ? a.nome(i.responsavel_id) : (i.responsavel_nome || "");
       return html`<${React.Fragment} key=${i.id}>${cab && html`<div class="secao">${i.secao}</div>`}
       <div class="rapl">
-        <input type="time" key=${"h" + (i.horario || "")} defaultValue=${i.horario || ""} onBlur=${e => grava(i, "horario", e.target.value)} />
+        <div class="raphr"><input type="time" key=${"h" + (i.horario || "")} defaultValue=${i.horario || ""} onBlur=${e => grava(i, "horario", e.target.value)} />
+          ${!i.horario && prev[k].ini && html`<button type="button" class="prev" title="Usar o horário calculado pela duração anterior" onClick=${() => grava(i, "horario", prev[k].ini)}>${prev[k].ini}?</button>`}</div>
         <input key=${"t" + i.titulo} defaultValue=${i.titulo} autocomplete="off" onBlur=${e => grava(i, "titulo", e.target.value)} />
         <input key=${"r" + r} defaultValue=${r} placeholder="—" autocomplete="off" onBlur=${e => grava(i, "resp", e.target.value)} />
         <input type="number" min="0" key=${"d" + (i.duracao_min ?? "")} defaultValue=${i.duracao_min ?? ""} onBlur=${e => grava(i, "duracao_min", e.target.value)} />
@@ -1038,7 +1060,18 @@ function ItemForm({ item: item0, onClose }) {
       item = { ...item, ordem: idx + 2 };
     }
     const p = novo ? sb.from("programa_itens").insert({ ...dados, evento_id: item.evento_id, ordem: item.ordem }) : sb.from("programa_itens").update(dados).eq("id", item.id);
-    if (await a.run(p, "Programa salvo")) onClose();
+    const { error } = await p;
+    if (error) return a.notify(error.message, true);
+    if (!so) { // horários seguintes acompanham a mudança
+      const lista = a.itens.filter(i => i.evento_id === item.evento_id);
+      let antes, depois;
+      if (novo) { const k = item.depoisDe ? lista.findIndex(i => i.id === item.depoisDe) + 1 : lista.length; const nv = { id: "novo", ...dados };
+        depois = [...lista.slice(0, k), nv, ...lista.slice(k)]; antes = depois.map(x => x === nv ? { ...nv, horario: null, duracao_min: null } : x); }
+      else { antes = lista; depois = lista.map(i => i.id === item.id ? { ...i, ...dados } : i); }
+      const n = await cascata(antes, depois.map(x => x)); 
+      a.notify(n ? "Programa salvo · " + n + (n > 1 ? " horários seguintes ajustados" : " horário seguinte ajustado") : "Programa salvo");
+    } else a.notify("Programa salvo");
+    await a.load(); onClose();
   }
   async function excluir() { if (confirm("Remover este item do programa?") && await a.run(sb.from("programa_itens").delete().eq("id", item.id), "Item removido")) onClose(); }
   return html`<${Sheet} title=${novo ? "Novo item" : "Editar item"} onClose=${onClose}>
