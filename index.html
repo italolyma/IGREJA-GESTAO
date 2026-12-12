@@ -1286,7 +1286,7 @@ async function exportarLouvorJA(a, ev, progresso) {
   const novoId = () => { const d = new Date(base.getTime() + seq++); return "item_" + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds()) + String(d.getMilliseconds()).padStart(3, "0") + "_avulso"; };
   const usados = {};
   const nomeArq = n => { let x = (n || "arquivo").replace(/[\\/:*?"<>|]/g, "_").trim(); let y = x, k = 2; while (usados[y.toLowerCase()]) { const m = x.match(/^(.*?)(\.[^.]*)?$/); y = m[1] + " (" + k++ + ")" + (m[2] || ""); } usados[y.toLowerCase()] = 1; return y; };
-  const cor = i => /musical|louvor|hino|introito|ofert/i.test(i.titulo) ? "#FF00FF" : /v[ií]deo|informativo|minuto|provai/i.test(i.titulo) ? "#FF0000" : "#00004F";
+  const cor = i => /mens.*musical|musical/i.test(i.titulo) ? "#FFFF00" : /^hino|louvor|introito|p[oó]s-?l[uú]dio/i.test(i.titulo) ? "#FF00FF" : /v[ií]deo|informativo|minuto prof|provai/i.test(i.titulo) ? "#FF0000" : "#00004F";
   const out = []; const gerais = a.anexos.filter(x => x.evento_id === ev.id && !x.item_id);
   const blocos = [...(gerais.length ? [{ titulo: "ARQUIVOS GERAIS", anexos: gerais }] : []), ...itens.map(i => ({ i, anexos: a.anexos.filter(x => x.item_id === i.id) }))];
   const D = window.iasdDispositivo && window.iasdDispositivo.baixarVideo ? window.iasdDispositivo : null; // programa da mídia (exe)
@@ -1297,34 +1297,61 @@ async function exportarLouvorJA(a, ev, progresso) {
   const falhas = []; let tituloAtual = "";
   const solta = D ? D.aoProgressoVideo(x => progresso && progresso(x.juntando ? "Juntando áudio e vídeo " + feitos + " de " + totalArq + "…" : "Baixando vídeo " + feitos + " de " + totalArq + " do YouTube: " + Math.round(x.pct) + "%")) : null;
   try {
+  const ehVideoArq = x => x.tipo === "link" ? (x.formato || "video") === "video" : /\.(mp4|mov|mkv|webm|avi|wmv|m4v)$/i.test(x.titulo || x.storage_path || "");
+  const ehAudioArq = x => x.tipo === "link" ? x.formato === "audio" : /\.(mp3|m4a|wav|aac|ogg|wma|flac|mpeg)$/i.test(x.titulo || x.storage_path || "");
+  const tipoLinha = t => /^v[ií]deo/i.test(t) ? "video" : /^(hino|m[uú]sica|louvor|mens|playback|cântico|cantico|recolhimento|b[eê]n[cç][aã]o|p[oó]s-?l[uú]dio)/i.test(t) ? "musica" : "texto";
+  const corLinha = t => ({ video: "#FF0000", musica: "#FF00FF", texto: "#00004F" })[t];
+  // um anexo vira uma linha "arquivo" do Louvor JA (arquivo enviado vai dentro do pacote; YouTube o programa baixa)
+  async function linhaArquivo(x, tit, corL, nomeBase, i) {
+    feitos++;
+    if (x.tipo === "link") {
+      progresso && progresso("Baixando vídeo " + feitos + " de " + totalArq + " do YouTube…");
+      try {
+        const caminho = await D.baixarVideo({ url: x.url, arquivoLiturgia: nomeZip, nome: nomeBase, formato: x.formato || "video", idioma: x.idioma || "pt" });
+        return { id: novoId(), tipo: "arquivo", item: tit, cor: corL, subtipo: "arq", subitem: "Arquivo " + caminho, dir: caminho, dir_info: "E", url: x.url };
+      } catch (err) {
+        falhas.push((i ? i.titulo : x.titulo) + ": " + String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, ""));
+        return { id: novoId(), tipo: "anotacao", item: tit, cor: corL, subitem: x.titulo + ": " + x.url, url: x.url };
+      }
+    }
+    progresso && progresso("Baixando " + feitos + " de " + totalArq + ": " + x.titulo);
+    const { data, error } = await sb.storage.from("anexos").download(x.storage_path);
+    if (error) throw new Error("Falha ao baixar " + x.titulo + ": " + error.message);
+    const nome = nomeArq(x.titulo);
+    zip.file("arquivos/" + nome, data, { binary: true, compression: "STORE" });
+    return { id: novoId(), tipo: "arquivo", item: tit, cor: corL, subtipo: "arq", subitem: "Arquivo " + nome, dir: "arquivos\\" + nome, dir_info: "L" };
+  }
   for (const b of blocos) {
     const i = b.i; const resp = i ? (i.responsavel_id ? a.nome(i.responsavel_id) : i.responsavel_nome) : null;
-    const titulo = i ? ((i.horario ? i.horario + " " : "") + i.titulo + (resp ? " | " + resp : "")).toUpperCase() : b.titulo;
-    const texto = i ? [i.obs, i.midia].filter(Boolean).join(" · ").replace(/\s*\n\s*/g, " · ") : "";
+    const titulo = i ? (i.titulo.replace(/\s*–\s*|\s+-\s+/, " | ").replace(/^(V[IÍ]DEO|SLIDE) \| (.*)$/i, "$2 | $1") + (resp ? " | " + resp : "")).toUpperCase() : b.titulo;
     const midias = b.anexos.filter(x => x.tipo !== "link" || (D && ehYT(x.url)));
     const links = b.anexos.filter(x => x.tipo === "link" && !midias.includes(x));
-    const comoTexto = (extra) => { const it = { id: novoId(), tipo: "anotacao", item: titulo, cor: i ? cor(i) : "#000000" };
-      const sub = [texto, ...extra.map(l => l.titulo + ": " + l.url)].filter(Boolean).join(" · ");
-      if (sub) it.subitem = sub; if (extra[0]) it.url = extra[0].url; return it; };
-    if (!midias.length) { out.push(comoTexto(links)); continue; }
-    for (let k = 0; k < midias.length; k++) {
-      const x = midias[k]; const tit = k === 0 ? titulo : titulo + " (" + (k + 1) + ")"; feitos++;
-      if (x.tipo === "link") { // YouTube: o programa da mídia baixa para Documentos\Liturgia\<culto>
-        progresso && progresso("Baixando vídeo " + feitos + " de " + totalArq + " do YouTube…");
-        try {
-          const caminho = await D.baixarVideo({ url: x.url, arquivoLiturgia: nomeZip, nome: ((i ? (i.horario ? i.horario.replace(":", "h") + " " : "") + i.titulo : x.titulo) + (k ? " " + (k + 1) : "")), formato: x.formato || "video", idioma: x.idioma || "pt" });
-          out.push({ id: novoId(), tipo: "arquivo", item: tit, cor: i ? cor(i) : "#000000", subtipo: "arq", subitem: "Arquivo " + caminho, dir: caminho, dir_info: "E", url: x.url });
-        } catch (err) { falhas.push((i ? i.titulo : x.titulo) + ": " + String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, "")); out.push(comoTexto([x])); }
-        continue;
-      }
-      progresso && progresso("Baixando " + feitos + " de " + totalArq + ": " + x.titulo);
-      const { data, error } = await sb.storage.from("anexos").download(x.storage_path);
-      if (error) throw new Error("Falha ao baixar " + x.titulo + ": " + error.message);
-      const nome = nomeArq(x.titulo);
-      zip.file("arquivos/" + nome, data, { binary: true, compression: "STORE" });
-      const it = { id: novoId(), tipo: "arquivo", item: tit, cor: i ? cor(i) : "#000000", subtipo: "arq", subitem: "Arquivo " + nome, dir: "arquivos\\" + nome, dir_info: "L" };
-      if (k === 0 && links[0]) it.url = links[0].url;
+    // cada linha "HINO – …", "VÍDEO – …" das observações vira uma linha própria no Louvor JA
+    const todas = i && i.obs ? i.obs.split(/\n/).map(l => l.trim()).filter(Boolean) : [];
+    const notas = todas.filter(l => /^\(.*\)$/.test(l));            // "(EXPERIÊNCIA)" fica como observação do item
+    const linhas = todas.filter(l => !notas.includes(l) && !/^[^–-]+[–-]\s*$/.test(l)); // "HINO –" vazio (do modelo) não entra
+    const sobra = [...midias];
+    const pega = teste => { const k = sobra.findIndex(teste); return k >= 0 ? sobra.splice(k, 1)[0] : null; };
+    const plano = linhas.map(l => { const t = tipoLinha(l); return { l, t, x: t === "video" ? pega(ehVideoArq) : t === "musica" ? (pega(ehAudioArq) || null) : null }; });
+    const corItem = i ? cor(i) : "#000000";
+    const nomeBase = (i ? (i.horario ? i.horario.replace(":", "h") + " " : "") + i.titulo : b.titulo);
+    // linha principal do item (com o que sobrou de arquivos)
+    const sub = [...notas, i && i.midia, ...links.map(l => l.titulo + ": " + l.url)].filter(Boolean).join(" · ");
+    if (!sobra.length) { const it = { id: novoId(), tipo: "anotacao", item: titulo, cor: corItem }; if (sub) it.subitem = sub; if (links[0]) it.url = links[0].url; out.push(it); }
+    for (let k = 0; k < sobra.length; k++) {
+      const it = await linhaArquivo(sobra[k], k === 0 ? titulo : titulo + " (" + (k + 1) + ")", corItem, nomeBase + (k ? " " + (k + 1) : ""), i);
+      if (k === 0 && links[0] && !it.url) it.url = links[0].url;
       out.push(it);
+    }
+    for (const p of plano) {
+      // "HINO – VINDE (HA 12)" → linha "HINO" com o hino embaixo; "VÍDEO – PROVAI & VEDE" → "PROVAI & VEDE | VÍDEO" (como no Louvor JA)
+      const m = p.l.match(/^(.+?)(?:\s*–\s*|\s+-\s+)(.+)$/);
+      const tit = (m ? (p.t === "video" ? m[2] + " | " + m[1] : m[1]) : p.l).toUpperCase();
+      const det = m && p.t !== "video" ? m[2] : null;
+      if (p.x) { const it = await linhaArquivo(p.x, tit, corLinha(p.t), p.l.replace(/^(v[ií]deo|hino|m[uú]sica)\s*[–-]\s*/i, "").slice(0, 60) || nomeBase, i); out.push(it); continue; }
+      if (det) { out.push({ id: novoId(), tipo: "anotacao", item: tit, cor: corLinha(p.t), subitem: det }); continue; }
+      if (p.x) out.push(await linhaArquivo(p.x, tit, corLinha(p.t), p.l.replace(/^(v[ií]deo|hino|m[uú]sica)\s*[–-]\s*/i, "").slice(0, 60) || nomeBase, i));
+      else out.push({ id: novoId(), tipo: "anotacao", item: tit, cor: corLinha(p.t) });
     }
   }
   } finally { solta && solta(); }
