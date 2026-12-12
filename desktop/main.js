@@ -10,6 +10,8 @@ const DIR = P.dir; // pasta do código em uso (instalador ou atualização baixa
 const INICIO = SITE + "#painel";
 let win;
 
+// O nome "Painel da Mídia" vai no User-Agent; o "í" quebra o login do Supabase (erro de UTF-8). Usa só ASCII.
+app.userAgentFallback = app.userAgentFallback.normalize("NFD").replace(/[^\x20-\x7E]/g, "");
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on("second-instance", () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 
@@ -152,6 +154,7 @@ function prepararDownloads(ses) {
 }
 
 function criar() {
+  require("electron").session.defaultSession.setUserAgent(app.userAgentFallback);
   win = new BrowserWindow({
     width: 1280, height: 800, minWidth: 800, minHeight: 500, backgroundColor: "#f5f4f0",
     title: "Painel da Mídia", icon: path.join(DIR, "build/icon.png"), autoHideMenuBar: true,

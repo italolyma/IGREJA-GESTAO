@@ -1,11 +1,11 @@
 {
-  "versao": "1.7.0",
+  "versao": "1.7.1",
   "minimoInstalador": "1.7.0",
-  "novidades": "Botão Atualizar programa",
+  "novidades": "Corrige o erro 'Database error granting user' ao entrar.",
   "arquivos": [
     {
       "nome": "main.js",
-      "sha256": "782acd40e5b0742c2e03bb946b7ded78b4e9aa98c8c4e636c557ccc9b8df2325"
+      "sha256": "26aad8c85045ba9b0df7fc8568a3a8733cf740d9c1e03ac302ce3bb7e99ea864"
     },
     {
       "nome": "preload.js",
