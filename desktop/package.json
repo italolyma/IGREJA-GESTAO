@@ -1,7 +1,7 @@
 {
   "name": "painel-midia-iasd",
   "productName": "Painel da Mídia IASD",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "description": "Painel da mídia - IASD Central de Imperatriz",
   "author": "IASD Central de Imperatriz",
   "main": "bootstrap.js",

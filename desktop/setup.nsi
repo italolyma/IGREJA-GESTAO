@@ -1,7 +1,7 @@
 Unicode true
 !include "MUI2.nsh"
 !define NOME "Painel da Mídia IASD"
-!define VER "1.7.0"
+!define VER "1.7.1"
 !define CHAVE "Software\Microsoft\Windows\CurrentVersion\Uninstall\PainelMidiaIASD"
 Name "${NOME}"
 OutFile "dist\Painel-da-Midia-IASD-Setup.exe"
@@ -18,7 +18,7 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "PortugueseBR"
-VIProductVersion "1.7.0.0"
+VIProductVersion "1.7.1.0"
 VIAddVersionKey /LANG=${LANG_PORTUGUESEBR} "ProductName" "${NOME}"
 VIAddVersionKey /LANG=${LANG_PORTUGUESEBR} "FileDescription" "Instalador do ${NOME}"
 VIAddVersionKey /LANG=${LANG_PORTUGUESEBR} "FileVersion" "${VER}"
