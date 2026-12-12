@@ -1032,10 +1032,62 @@ function EquipeDia({ ev }) {
   </div>`;
 }
 
+// ===== Exportar para o Louvor JA (formato "Liturgia em Arquivo": zip com liturgia.json + pasta arquivos) =====
+function carregaJSZip() {
+  if (window.JSZip) return Promise.resolve(window.JSZip);
+  return new Promise((ok, erro) => { const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"; sc.onload = () => ok(window.JSZip); sc.onerror = () => erro(new Error("Não consegui carregar o gerador de zip")); document.head.appendChild(sc); });
+}
+async function exportarLouvorJA(a, ev, progresso) {
+  const JSZip = await carregaJSZip();
+  const zip = new JSZip();
+  const itens = a.itens.filter(i => i.evento_id === ev.id);
+  const p2 = n => String(n).padStart(2, "0");
+  const base = new Date(); let seq = 0;
+  const novoId = () => { const d = new Date(base.getTime() + seq++); return "item_" + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds()) + String(d.getMilliseconds()).padStart(3, "0") + "_avulso"; };
+  const usados = {};
+  const nomeArq = n => { let x = (n || "arquivo").replace(/[\\/:*?"<>|]/g, "_").trim(); let y = x, k = 2; while (usados[y.toLowerCase()]) { const m = x.match(/^(.*?)(\.[^.]*)?$/); y = m[1] + " (" + k++ + ")" + (m[2] || ""); } usados[y.toLowerCase()] = 1; return y; };
+  const cor = i => /musical|louvor|hino|introito|ofert/i.test(i.titulo) ? "#FF00FF" : /v[ií]deo|informativo|minuto|provai/i.test(i.titulo) ? "#FF0000" : "#00004F";
+  const out = []; const gerais = a.anexos.filter(x => x.evento_id === ev.id && !x.item_id);
+  const blocos = [...(gerais.length ? [{ titulo: "ARQUIVOS GERAIS", anexos: gerais }] : []), ...itens.map(i => ({ i, anexos: a.anexos.filter(x => x.item_id === i.id) }))];
+  const totalArq = blocos.reduce((t, b) => t + b.anexos.filter(x => x.tipo !== "link").length, 0); let feitos = 0;
+  for (const b of blocos) {
+    const i = b.i; const resp = i ? (i.responsavel_id ? a.nome(i.responsavel_id) : i.responsavel_nome) : null;
+    const titulo = i ? ((i.horario ? i.horario + " " : "") + i.titulo + (resp ? " | " + resp : "")).toUpperCase() : b.titulo;
+    const texto = i ? [i.obs, i.midia].filter(Boolean).join(" · ").replace(/\s*\n\s*/g, " · ") : "";
+    const arqs = b.anexos.filter(x => x.tipo !== "link"), links = b.anexos.filter(x => x.tipo === "link");
+    if (!arqs.length) {
+      const it = { id: novoId(), tipo: "anotacao", item: titulo, cor: i ? cor(i) : "#000000" };
+      const sub = [texto, ...links.map(l => l.titulo + ": " + l.url)].filter(Boolean).join(" · ");
+      if (sub) it.subitem = sub; if (links[0]) it.url = links[0].url;
+      out.push(it); continue;
+    }
+    for (let k = 0; k < arqs.length; k++) {
+      const x = arqs[k]; progresso && progresso("Baixando " + (++feitos) + " de " + totalArq + ": " + x.titulo);
+      const { data, error } = await sb.storage.from("anexos").download(x.storage_path);
+      if (error) throw new Error("Falha ao baixar " + x.titulo + ": " + error.message);
+      const nome = nomeArq(x.titulo);
+      zip.file("arquivos/" + nome, data, { binary: true, compression: "STORE" });
+      const it = { id: novoId(), tipo: "arquivo", item: k === 0 ? titulo : titulo + " (" + (k + 1) + ")", cor: i ? cor(i) : "#000000", subtipo: "arq", subitem: "Arquivo " + nome, dir: "arquivos\\" + nome, dir_info: "L" };
+      if (k === 0 && links[0]) it.url = links[0].url;
+      out.push(it);
+    }
+  }
+  const nomeDia = ev.titulo;
+  zip.file("liturgia.json", JSON.stringify({ schema: 1, exportedAt: new Date().toISOString(), name: nomeDia, color: "#00004F", items: out }, null, 2));
+  progresso && progresso("Montando o pacote…");
+  const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" });
+  const d = new Date(ev.inicio); const dt = p2(d.getDate()) + "-" + p2(d.getMonth() + 1) + "-" + d.getFullYear();
+  const url = URL.createObjectURL(blob); const el = document.createElement("a");
+  el.href = url; el.download = ("Liturgia_" + nomeDia + "_" + dt + "_llja.zip").replace(/[\\/:*?"<>|]/g, "_");
+  document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+  return out.length;
+}
+
 function PainelMidia({ ev, onClose }) {
   const a = useApp();
   const [agora, setAgora] = useState(new Date());
   const [feitos, setFeitos] = useState({});
+  const [exp, setExp] = useState(null);
   useEffect(() => { const t1 = setInterval(() => setAgora(new Date()), 15000); const t2 = setInterval(() => a.load(), 60000); return () => { clearInterval(t1); clearInterval(t2); }; }, [a.load]);
   const itens = a.itens.filter(i => i.evento_id === ev.id);
   const gerais = a.anexos.filter(x => x.evento_id === ev.id && !x.item_id);
@@ -1055,6 +1107,9 @@ function PainelMidia({ ev, onClose }) {
     <div class="pmh">
       <h2>${ev.titulo} <span style="font-weight:400;color:#7b7a75;font-size:15px;font-family:Inter,sans-serif">· ${fmtDia(ev.inicio)}</span></h2>
       <div class="pmclock">${hm}</div>
+      <button class="pmf" disabled=${!!exp} title="Gera um arquivo para abrir no Louvor JA em Importar Avulsa" onClick=${async () => {
+        try { setExp("Preparando…"); const n = await exportarLouvorJA(a, ev, setExp); a.notify(n + " itens prontos para o Louvor JA"); }
+        catch (e) { a.notify(e.message, true); } finally { setExp(null); } }}>${exp || "⬇ Louvor JA"}</button>
       <button class="pmf fx" onClick=${onClose}>Fechar</button>
     </div>
     <div class="pmb">
