@@ -497,14 +497,14 @@ const semAcento = t => (t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowe
 let _catJA = null;
 async function catalogoJA() {
   if (_catJA) return _catJA;
-  try { const c = JSON.parse(localStorage.getItem("catJA") || "null"); if (c && Date.now() - c.t < 7 * 864e5) return (_catJA = c.l); } catch (e) {}
+  try { const c = JSON.parse(localStorage.getItem("catJA2") || "null"); if (c && Date.now() - c.t < 7 * 864e5) return (_catJA = c.l); } catch (e) {}
   const base = "https://api.louvorja.com.br/json_db/";
   const [hin, mus] = await Promise.all([fetch(base + "pt_hymnal").then(r => r.json()), fetch(base + "pt_musics").then(r => r.json())]);
   const l = [
-    ...hin.map(h => ({ id: h.id_music, t: "hasd", n: h.track, nome: h.name, album: "Hinário Adventista" })),
-    ...mus.filter(m => !hin.some(h => h.id_music === m.id_music)).map(m => ({ id: m.id_music, t: "div", nome: m.name, album: (m.albums_names || "").split(/[;,]/)[0].trim() }))
+    ...hin.map(h => ({ id: h.id_music, t: "hasd", n: h.track, nome: h.name, album: "Hinário Adventista", letra: semAcento(h.lyric) })),
+    ...mus.filter(m => !hin.some(h => h.id_music === m.id_music)).map(m => ({ id: m.id_music, t: "div", nome: m.name, album: (m.albums_names || "").split(/[;,]/)[0].trim(), letra: semAcento(m.lyric) }))
   ];
-  try { localStorage.setItem("catJA", JSON.stringify({ t: Date.now(), l })); } catch (e) {}
+  try { localStorage.setItem("catJA2", JSON.stringify({ t: Date.now(), l })); } catch (e) { try { localStorage.removeItem("catJA"); } catch (e2) {} }
   return (_catJA = l);
 }
 const descJA = m => m.t === "hasd" ? "Hino nº " + String(m.n).padStart(3, "0") + " - " + m.nome + " (Hinário Adventista)" : "Música " + m.nome + (m.album ? " (" + m.album + ")" : "");
@@ -514,8 +514,13 @@ function buscaJA(cat, q) {
   const num = (s.match(/^(?:ha |hino |h a )?(\d{1,3})$/) || [])[1];
   if (num) return cat.filter(m => m.t === "hasd" && m.n === +num);
   const pal = s.split(" ");
-  return cat.filter(m => { const b = semAcento(m.nome + " " + (m.album || "")); return pal.every(p => b.includes(p)); })
-    .sort((x, y) => (x.t === "hasd" ? 0 : 1) - (y.t === "hasd" ? 0 : 1) || x.nome.length - y.nome.length).slice(0, 8);
+  const porNome = cat.filter(m => { const b = semAcento(m.nome + " " + (m.album || "")); return pal.every(p => b.includes(p)); })
+    .sort((x, y) => (x.t === "hasd" ? 0 : 1) - (y.t === "hasd" ? 0 : 1) || x.nome.length - y.nome.length);
+  // busca por um trecho da letra (como no Louvor JA)
+  const porLetra = s.length < 4 ? [] : cat.filter(m => m.letra && !porNome.includes(m) && m.letra.includes(s))
+    .sort((x, y) => (x.t === "hasd" ? 0 : 1) - (y.t === "hasd" ? 0 : 1))
+    .map(m => { const k = m.letra.indexOf(s); return { ...m, trecho: "…" + m.letra.slice(Math.max(0, k - 20), k + s.length + 25) + "…" }; });
+  return [...porNome.slice(0, 6), ...porLetra].slice(0, 8);
 }
 function achaJA(cat, sx) { // liga um subitem antigo ao catálogo: "(HA 12)", "H.A. 19" ou nome exato
   if (sx.ja_id) return cat.find(m => m.id === sx.ja_id) || { id: sx.ja_id, t: sx.ja_tipo || "div", nome: sx.titulo, desc: sx.ja_desc };
@@ -533,7 +538,7 @@ function BuscaJA({ value, onInput, onEscolhe, onBlur, ...props }) {
   return html`<div class="sug" style="flex:1;min-width:180px"><input ...${props} value=${value} autocomplete="off" onInput=${onInput}
       onFocus=${() => setFoco(true)} onBlur=${e => { setTimeout(() => setFoco(false), 150); onBlur && onBlur(e); }} />
     ${lista.length > 0 && html`<div class="sugl">${lista.map(m => html`<button type="button" key=${m.id} onMouseDown=${e => { e.preventDefault(); setFoco(false); onEscolhe(m); }}>
-      ${m.t === "hasd" ? html`<b>${m.n}</b> · ` : ""}${m.nome} <span class="mut">· ${m.album || ""}</span></button>`)}</div>`}</div>`;
+      ${m.t === "hasd" ? html`<b>${m.n}</b> · ` : ""}${m.nome} <span class="mut">· ${m.album || ""}</span>${m.trecho && html`<div class="mut" style="font-size:12px;font-style:italic">♪ ${m.trecho}</div>`}</button>`)}</div>`}</div>`;
 }
 
 // ===== horários encadeados: cada item começa quando o anterior termina (horário + duração) =====
@@ -1184,7 +1189,7 @@ function NovoSub({ pai, ev, onClose }) {
   return html`<form class="sub novo" onSubmit=${add}>
     <select value=${tipo} onChange=${e => setTipo(e.target.value)}>${Object.entries(SUB).map(([k, v]) => html`<option value=${k}>${v[0]} ${v[1] || "TEXTO"}</option>`)}</select>
     ${tipo === "hino" || tipo === "musica"
-      ? html`<${BuscaJA} autoFocus placeholder="Número do hino ou nome da música" value=${t} onInput=${e => { setT(e.target.value); setEsc(null); }} onKeyDown=${e => e.key === "Escape" && onClose()}
+      ? html`<${BuscaJA} autoFocus placeholder="Número, nome ou um trecho da letra" value=${t} onInput=${e => { setT(e.target.value); setEsc(null); }} onKeyDown=${e => e.key === "Escape" && onClose()}
           onEscolhe=${m => { setT(tituloJA(m)); setEsc(m); setTipo(m.t === "hasd" ? "hino" : "musica"); }} />`
       : html`<input autoFocus placeholder=${tipo === "video" ? "Nome do vídeo" : tipo === "slide" ? "Nome do slide" : "Texto"} value=${t} onInput=${e => setT(e.target.value)} onKeyDown=${e => e.key === "Escape" && onClose()} />`}
     <button class="btn sm">Adicionar</button><button type="button" class="ib" onClick=${onClose}>✕</button>
