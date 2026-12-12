@@ -358,6 +358,21 @@ input,select,textarea{background:#fff;border-color:transparent}
 .raphr{position:relative}.raphr .prev{position:absolute;right:28px;top:50%;transform:translateY(-50%);border:0;background:#eef2fb;color:var(--azul);font-size:12px;font-weight:600;border-radius:6px;padding:2px 6px;cursor:pointer}
 .cd{position:relative}
 .cd.ev::after{content:"";position:absolute;bottom:13%;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:currentColor}
+.pmlive{position:sticky;top:62px;z-index:2;display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:10px 18px;background:#fff8e6;border-bottom:1px solid #ecdcae;font-size:15px}
+.pmlive .tm{font-variant-numeric:tabular-nums;font-weight:700;font-size:20px;margin-left:8px}
+.pmlive .estouro{color:#c0392b;font-weight:700}
+.ao{color:#c0392b;font-weight:800;font-size:12px;letter-spacing:.06em}
+.pmf.go{background:#1f8f4e;color:#fff;border-color:#1f8f4e;margin-left:auto}
+.pmreal{font-size:12px;font-weight:600;color:#1f8f4e;margin-top:4px}.pmi.now .pmreal{color:#8fe0ad}
+.pmbt{display:flex;flex-direction:column;gap:6px;align-items:center}
+.pmok.on{background:#c0392b;border-color:#c0392b;color:#fff;font-size:14px}
+.pmok.ro{display:flex;align-items:center;justify-content:center;cursor:default}
+.pmun{border:0;background:none;color:#9a9890;cursor:pointer;font-size:16px;padding:0}
+.livebar{cursor:pointer;background:#fff8e6;border:1px solid #ecdcae}
+.relr{display:grid;grid-template-columns:1fr 96px 96px 84px;gap:8px;padding:6px 0;border-top:1px solid var(--borda);font-size:13px}
+.relh{font-weight:700;color:var(--mut);font-size:11px;text-transform:uppercase;border-top:0}
+.relr .atr{color:#c0392b;font-weight:600}.relr .adi{color:#1f8f4e;font-weight:600}
+@media(max-width:600px){.relr{grid-template-columns:1fr 70px 70px;font-size:12px}.relr span:nth-child(4){grid-column:2/4;text-align:right}}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
@@ -636,6 +651,10 @@ function Main({ uid }) {
     setD({ profiles: profiles.filter(p => p.papel !== "dispositivo" || p.id === uid), ministerios, membros, eventos, escalas, patrimonio, itens, anexos, equipe, modelos, modeloItens, modeloFuncoes, pdf: (config && config[0] && config[0].pdf) || {} });
   }, [notify, uid]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { // programa ao vivo: quando alguém marca começo/fim, todos veem na hora
+    let t; const ch = sb.channel("programa").on("postgres_changes", { event: "*", schema: "public", table: "programa_itens" }, () => { clearTimeout(t); t = setTimeout(load, 400); }).subscribe();
+    return () => { clearTimeout(t); sb.removeChannel(ch); };
+  }, [load]);
   useEffect(() => { const h = () => setTab((location.hash || "#inicio").slice(1)); addEventListener("hashchange", h); return () => removeEventListener("hashchange", h); }, []);
 
   const ctx = useMemo(() => {
@@ -921,6 +940,7 @@ function Programa({ ev }) {
       ${a.isLider && itens.length > 0 && html`<button class=${"btn sm " + (rapida ? "" : "sec")} onClick=${() => setRapida(!rapida)}>${rapida ? "✓ Concluir edição rápida" : "⚡ Edição rápida"}</button>`}
       ${total > 0 && html`<span class="mut">⏱ ${total} min no total</span>`}
     </div>
+    ${(() => { const r = itens.find(i => i.inicio_real && !i.fim_real); return r && html`<div class="card livebar" onClick=${() => a.painel(ev.id)}><span class="ao">● AO VIVO</span> <b>${r.titulo}</b> <span class="mut">desde ${hhmm(r.inicio_real)} · abrir painel</span></div>`; })()}
     ${rapida ? html`<${EdicaoRapida} ev=${ev} itens=${itens} />` : html`<div class="card">
       ${itens.length === 0 ? html`<div class="empty" style="padding:10px">
           ${a.isLider ? "Comece por um modelo:" : "Programa vazio."}
@@ -955,6 +975,7 @@ function Programa({ ev }) {
         <button class="btn sm" onClick=${() => setEditItem({ evento_id: ev.id, titulo: "", ordem: (ult?.ordem || 0) + 1, secao: ult?.secao || "", horario: (finais(itens)[itens.length - 1] || {}).fim || "" })}>+ Item</button>
         <button class="btn sec sm" onClick=${() => setSalvarM(true)}>Salvar como modelo</button></div>`}
     </div>`}
+    <${RelatorioReal} itens=${itens} />
 
     <h2 style="margin-top:14px">Arquivos e links gerais</h2>
     <div class="card">
@@ -1303,17 +1324,48 @@ async function exportarLouvorJA(a, ev, progresso) {
   return { n: out.length, falhas };
 }
 
+// ===== programa ao vivo =====
+const hhmm = t => t ? new Date(t).toTimeString().slice(0, 5) : "";
+const minEntre = (a, b) => Math.round((new Date(b) - new Date(a)) / 60000);
+function difPrevisto(previsto, real) { // previsto "HH:MM", real ISO → minutos de atraso (+) / adiantado (−)
+  if (!previsto || !real) return null; const d = new Date(real); const [h, m] = previsto.split(":").map(Number);
+  return d.getHours() * 60 + d.getMinutes() - (h * 60 + m);
+}
+const fmtDif = n => n == null ? "" : n === 0 ? "no horário" : (n > 0 ? "+" : "−") + Math.abs(n) + " min";
+const mmss = s => { s = Math.max(0, Math.floor(s)); return (s >= 3600 ? Math.floor(s / 3600) + ":" + String(Math.floor(s / 60) % 60).padStart(2, "0") : Math.floor(s / 60)) + ":" + String(s % 60).padStart(2, "0"); };
+const podeMarcar = a => a.isLider || (a.me && a.me.papel === "dispositivo");
+async function marcar(a, i, acao) { const { error } = await sb.rpc("marcar_item", { p_id: i.id, p_acao: acao }); if (error) a.notify(error.message, true); else a.load(); }
+function RelatorioReal({ itens }) {
+  const prev = finais(itens);
+  const com = itens.filter(i => i.inicio_real);
+  if (!com.length) return null;
+  const ult = itens.some(i => i.inicio_real && !i.fim_real) ? null : itens.filter(i => i.fim_real).map(i => i.fim_real).sort().pop();
+  const ini = com.map(i => i.inicio_real).sort()[0];
+  return html`<div class="card"><h3>Previsto × real</h3>
+    <div class="mut" style="margin-bottom:8px">Começou ${hhmm(ini)}${ult ? " · terminou " + hhmm(ult) + " · duração " + minEntre(ini, ult) + " min" : ""}</div>
+    <div class="relr relh"><span>Parte</span><span>Previsto</span><span>Real</span><span>Diferença</span></div>
+    ${itens.map((i, k) => { const p = prev[k].ini; const d = difPrevisto(p, i.inicio_real); const dur = i.inicio_real && i.fim_real ? minEntre(i.inicio_real, i.fim_real) : null;
+      return html`<div class="relr" key=${i.id}><span>${i.titulo}</span><span>${p || "—"}${i.duracao_min ? " · " + i.duracao_min + "′" : ""}</span>
+        <span>${i.inicio_real ? hhmm(i.inicio_real) + (dur != null ? " · " + dur + "′" : " …") : "—"}</span>
+        <span class=${d > 2 ? "atr" : d < -2 ? "adi" : ""}>${fmtDif(d)}</span></div>`; })}
+  </div>`;
+}
+
 function PainelMidia({ ev, onClose }) {
   const a = useApp();
   const [agora, setAgora] = useState(new Date());
-  const [feitos, setFeitos] = useState({});
   const [exp, setExp] = useState(null);
-  useEffect(() => { const t1 = setInterval(() => setAgora(new Date()), 15000); const t2 = setInterval(() => a.load(), 60000); return () => { clearInterval(t1); clearInterval(t2); }; }, [a.load]);
+  useEffect(() => { const t1 = setInterval(() => setAgora(new Date()), 1000); const t2 = setInterval(() => a.load(), 60000); return () => { clearInterval(t1); clearInterval(t2); }; }, [a.load]);
   const itens = a.itens.filter(i => i.evento_id === ev.id);
   const gerais = a.anexos.filter(x => x.evento_id === ev.id && !x.item_id);
   const hoje = new Date(ev.inicio).toDateString() === agora.toDateString();
   const hm = agora.toTimeString().slice(0, 5);
-  let atual = null; if (hoje) itens.forEach(i => { if (i.horario && i.horario <= hm) atual = i.id; });
+  const rodando = itens.find(i => i.inicio_real && !i.fim_real);
+  let atual = rodando ? rodando.id : null; if (!atual && hoje && !itens.some(i => i.inicio_real)) itens.forEach(i => { if (i.horario && i.horario <= hm) atual = i.id; });
+  const prev = finais(itens);
+  const marca = podeMarcar(a);
+  const idxR = rodando ? itens.indexOf(rodando) : -1;
+  const prox = idxR >= 0 ? itens.slice(idxR + 1).find(i => !i.fim_real) : itens.find(i => !i.inicio_real);
   async function baixar(x) {
     const { data, error } = await sb.storage.from("anexos").createSignedUrl(x.storage_path, 3600, { download: x.titulo });
     if (error) return a.notify(error.message, true);
@@ -1339,23 +1391,39 @@ function PainelMidia({ ev, onClose }) {
         catch (e) { a.notify(e.message, true); } finally { setExp(null); } }}>${exp || "⬇ Louvor JA"}</button>
       <button class="pmf fx" onClick=${onClose}>Fechar</button>
     </div>
+    ${(rodando || (marca && itens.length > 0)) && html`<div class="pmlive">
+      ${rodando ? html`<div><span class="ao">● AO VIVO</span> <b>${rodando.titulo}</b>
+          <span class="tm">${mmss((agora - new Date(rodando.inicio_real)) / 1000)}${rodando.duracao_min ? " de " + rodando.duracao_min + ":00" : ""}</span>
+          ${rodando.duracao_min && (agora - new Date(rodando.inicio_real)) / 60000 > rodando.duracao_min ? html`<span class="estouro"> passou ${Math.floor((agora - new Date(rodando.inicio_real)) / 60000 - rodando.duracao_min)} min</span>` : ""}
+          <span class="mut"> · começou ${hhmm(rodando.inicio_real)} (${fmtDif(difPrevisto(prev[idxR].ini, rodando.inicio_real))})</span></div>`
+        : html`<div class="mut">Culto ainda não iniciado no painel.</div>`}
+      ${prox && html`<div class="mut">Próximo: <b>${prox.titulo}</b></div>`}
+      ${marca && prox && html`<button class="pmf go" onClick=${() => marcar(a, prox, "iniciar")}>▶ ${rodando ? "Próximo" : "Começar"}: ${prox.titulo.slice(0, 28)}</button>`}
+      ${marca && rodando && !prox && html`<button class="pmf" onClick=${() => marcar(a, rodando, "terminar")}>■ Encerrar culto</button>`}
+    </div>`}
     <div class="pmb">
       ${gerais.length > 0 && html`<div class="pmsec">Arquivos e links gerais</div>${arquivos(gerais)}`}
       ${itens.length === 0 && html`<div class="empty">O programa deste evento ainda está vazio.</div>`}
       ${itens.map(i => {
         const cab = i.secao && i.secao !== sec; if (i.secao) sec = i.secao;
         const resp = i.responsavel_id ? a.nome(i.responsavel_id) : i.responsavel_nome;
-        const ok = feitos[i.id];
+        const ok = !!i.fim_real; const k = itens.indexOf(i); const vivo = i.inicio_real && !i.fim_real;
+        const real = i.inicio_real && html`<div class="pmreal">${vivo ? "▶ " : "✓ "}${hhmm(i.inicio_real)}${i.fim_real ? "–" + hhmm(i.fim_real) + " (" + minEntre(i.inicio_real, i.fim_real) + " min)" : ""} · ${fmtDif(difPrevisto(prev[k].ini, i.inicio_real))}</div>`;
         return html`<${React.Fragment} key=${i.id}>${cab && html`<div class="pmsec">${i.secao}</div>`}
-          <div class=${"pmi" + (i.id === atual && !ok ? " now" : "") + (ok ? " done" : "")}>
-            <div class="pmt">${i.horario || "—"}</div>
+          <div class=${"pmi" + (i.id === atual ? " now" : "") + (ok ? " done" : "")}>
+            <div class="pmt">${i.horario || (prev[k].ini ? html`<span style="opacity:.55">${prev[k].ini}</span>` : "—")}</div>
             <div>
               <div class="pmtit">${i.titulo}${resp && html`<span class="pmr"> · ${resp}</span>`}${i.duracao_min ? html`<span class="pmd"> (${i.duracao_min} min)</span>` : ""}</div>
+              ${real}
               ${i.obs && html`<div class="pmsub">${i.obs}</div>`}
               ${i.midia && html`<div class="pmcue" style="margin-top:8px"><b>🖥 MÍDIA / TELÃO</b>${i.midia}</div>`}
               ${arquivos(a.anexos.filter(x => x.item_id === i.id))}
             </div>
-            <button class="pmok" title="Marcar como feito" onClick=${() => setFeitos({ ...feitos, [i.id]: !ok })}>${ok ? "✓" : ""}</button>
+            ${marca ? html`<div class="pmbt">
+              ${vivo ? html`<button class="pmok on" title="Terminar este item" onClick=${() => marcar(a, i, "terminar")}>■</button>`
+                : html`<button class="pmok" title=${ok ? "Recomeçar este item" : "Começar este item"} onClick=${() => marcar(a, i, "iniciar")}>${ok ? "✓" : "▶"}</button>`}
+              ${i.inicio_real && html`<button class="pmun" title="Desfazer marcação" onClick=${() => marcar(a, i, "desfazer")}>↺</button>`}
+            </div>` : html`<div class="pmok ro">${vivo ? "●" : ok ? "✓" : ""}</div>`}
           </div></${React.Fragment}>`;
       })}
     </div></div>`;
