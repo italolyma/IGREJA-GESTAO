@@ -368,7 +368,7 @@ const TIPOS = { culto: "Culto", ensaio: "Ensaio", reuniao: "Reunião", evento: "
 const CATS = { som: "Som", video: "Vídeo", rede: "Rede", iluminacao: "Iluminação", instrumento: "Instrumento", mobiliario: "Mobiliário", outro: "Outro" };
 const ESTADOS = { bom: "Bom", manutencao: "Em manutenção", defeito: "Com defeito", baixado: "Baixado" };
 const STATUS = { pendente: "Pendente", confirmado: "Confirmado", recusado: "Recusado" };
-const PAPEIS = { admin: "Administrador", lider: "Líder", membro: "Membro" };
+const PAPEIS = { admin: "Administrador", lider: "Líder", membro: "Membro", dispositivo: "Dispositivo" };
 const PROGRAMA_PADRAO = ["Prelúdio", "Boas-vindas", "Hino de abertura", "Oração inicial", "Louvor", "Leitura bíblica", "Momento de oração", "Mensagem musical", "Sermão", "Hino final", "Oração final"];
 
 const ESTILOS = {
@@ -458,6 +458,7 @@ function NovaSenha({ onDone }) {
 function App() {
   const [session, setSession] = useState(undefined);
   const [recovery, setRecovery] = useState(false);
+  const [pessoal, setPessoal] = useState(false);
   useEffect(() => {
     sb.auth.getSession().then(({ data }) => setSession(data.session));
     const { data } = sb.auth.onAuthStateChange((ev, s) => { setSession(s); if (ev === "PASSWORD_RECOVERY") setRecovery(true); });
@@ -465,8 +466,93 @@ function App() {
   }, []);
   if (session === undefined) return html`<div class="empty">Carregando…</div>`;
   if (recovery) return html`<${NovaSenha} onDone=${() => setRecovery(false)} />`;
-  if (!session) return html`<${Auth} />`;
+  if (!session) return window.iasdDispositivo && !pessoal ? html`<${Pareamento} onPessoal=${() => setPessoal(true)} />` : html`<${Auth} />`;
   return html`<${Main} uid=${session.user.id} />`;
+}
+
+// ===== Pareamento: o programa da mídia (exe) entra sozinho com um acesso próprio daquele PC =====
+const fnParear = async body => { const { data, error } = await sb.functions.invoke("parear", { body });
+  if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.erro) m = j.erro; } catch (e) {} throw new Error(m); }
+  if (data && data.erro) throw new Error(data.erro); return data; };
+function Pareamento({ onPessoal }) {
+  const D = window.iasdDispositivo;
+  const [st, setSt] = useState({ fase: "carregando" });
+  useEffect(() => {
+    let vivo = true, timer;
+    const entrar = async c => !(await sb.auth.signInWithPassword({ email: c.email, password: c.senha })).error;
+    const depois = (ms) => { if (vivo) timer = setTimeout(ciclo, ms); };
+    async function ciclo() {
+      if (!vivo) return;
+      try {
+        const d = await D.ler();
+        if (d.email && d.senha) { setSt({ fase: "entrando" }); if (await entrar(d)) return; }
+        if (d.id) {
+          const r = await fnParear({ acao: "status", id: d.id, segredo: d.segredo });
+          if (r.status === "ativo") { setSt({ fase: "entrando" }); await D.salvar({ email: r.email, senha: r.senha }); if (await entrar(r)) return; }
+          if (r.status === "pendente") { setSt({ fase: "codigo", codigo: r.codigo }); return depois(3000); }
+          await D.limpar(); // expirado, revogado ou inválido: pede um código novo
+        }
+        const d2 = await D.ler();
+        const n = await fnParear({ acao: "iniciar", segredo: d2.segredo, nome_pc: await D.nomePC() });
+        await D.salvar({ id: n.id });
+        setSt({ fase: "codigo", codigo: n.codigo }); depois(3000);
+      } catch (e) { setSt({ fase: "erro", msg: e.message }); depois(10000); }
+    }
+    ciclo();
+    return () => { vivo = false; clearTimeout(timer); };
+  }, []);
+  const cod = st.codigo ? st.codigo.slice(0, 3) + " " + st.codigo.slice(3) : "";
+  return html`<div class="auth"><div class="auth-in" style="text-align:center">
+    <img class="mark" src=${LOGO2} alt="Igreja Adventista do Sétimo Dia" />
+    <div class="hello"><span>Painel da Mídia</span><b>Central de Imperatriz</b></div>
+    <div class="card">
+      ${st.fase === "codigo" ? html`
+        <div class="mut">Código deste computador</div>
+        <div style="font-size:52px;font-weight:800;letter-spacing:6px;color:var(--azul);margin:6px 0 14px;font-variant-numeric:tabular-nums">${cod}</div>
+        <div style="text-align:left;line-height:1.6">Um administrador deve abrir o sistema no celular, ir em <b>Perfil → Dispositivos</b>, digitar este código e dar um nome ao PC. Depois disso este computador entra sozinho.</div>
+        <div class="mut" style="margin-top:12px;font-size:13px">Aguardando aprovação… o código vale 15 minutos e se renova sozinho.</div>` :
+      st.fase === "erro" ? html`<div>Não consegui falar com o servidor.</div><div class="mut" style="margin-top:6px;font-size:13px">${st.msg} · tentando de novo…</div>` :
+      html`<div class="mut">${st.fase === "entrando" ? "Entrando…" : "Preparando…"}</div>`}
+    </div>
+    <p class="alt"><a href="#" class="mut" onClick=${e => { e.preventDefault(); onPessoal(); }}>Entrar com uma conta pessoal</a></p>
+  </div></div>`;
+}
+function Dispositivos() {
+  const a = useApp();
+  const [lista, setLista] = useState([]);
+  const [f, setF] = useState({ codigo: "", nome: "" });
+  const [busy, setBusy] = useState(false);
+  const carregar = useCallback(async () => {
+    const { data } = await sb.from("dispositivos").select("id,nome,nome_pc,status,pareado_em,ultimo_acesso").neq("status", "pendente").order("pareado_em", { ascending: false });
+    setLista(data || []);
+  }, []);
+  useEffect(() => { carregar(); }, [carregar]);
+  async function aprovar(e) {
+    e.preventDefault(); setBusy(true);
+    try { const r = await fnParear({ acao: "aprovar", codigo: f.codigo, nome: f.nome }); a.notify(r.nome + " pareado"); setF({ codigo: "", nome: "" }); carregar(); }
+    catch (err) { a.notify(err.message, true); }
+    setBusy(false);
+  }
+  async function revogar(x) {
+    if (!confirm("Revogar o acesso de \"" + x.nome + "\"? Ele precisará ser pareado de novo.")) return;
+    try { await fnParear({ acao: "revogar", id: x.id }); a.notify("Acesso revogado"); carregar(); } catch (err) { a.notify(err.message, true); }
+  }
+  const quando = t => t ? new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
+  return html`<div class="card"><h3>Dispositivos</h3>
+    <div class="mut" style="margin-bottom:10px">Computadores com o programa "Painel da Mídia" instalado. Eles entram sozinhos e só podem ver o programa e baixar os arquivos.</div>
+    <form onSubmit=${aprovar}>
+      <label>Código que aparece na tela do PC</label>
+      <input inputmode="numeric" placeholder="000 000" required value=${f.codigo} onInput=${e => setF({ ...f, codigo: e.target.value })} style="font-size:20px;letter-spacing:3px" />
+      <label>Nome do computador</label>
+      <input placeholder="PC da Mídia" required value=${f.nome} onInput=${e => setF({ ...f, nome: e.target.value })} />
+      <button class="btn" style="width:100%" disabled=${busy}>${busy ? "Pareando…" : "Parear computador"}</button>
+    </form>
+    ${lista.length > 0 && html`<div style="margin-top:14px">${lista.map(x => html`<div key=${x.id} class="row between" style="padding:10px 0;border-top:1px solid var(--borda);gap:10px">
+      <div style="min-width:0"><b>${x.nome}</b>${x.nome_pc && html`<span class="mut"> · ${x.nome_pc}</span>`}
+        <div class="mut" style="font-size:13px">${x.status === "ativo" ? "Pareado em " + quando(x.pareado_em) + " · último acesso " + quando(x.ultimo_acesso) : "Revogado"}</div></div>
+      ${x.status === "ativo" && html`<button class="btn err" style="width:auto;padding:8px 14px" onClick=${() => revogar(x)}>Revogar</button>`}
+    </div>`)}</div>`}
+  </div>`;
 }
 
 function Main({ uid }) {
@@ -497,8 +583,8 @@ function Main({ uid }) {
     ]);
     const err = q.find(r => r.error); if (err) { notify(err.error.message, true); return; }
     const [profiles, ministerios, membros, eventos, escalas, patrimonio, itens, anexos, equipe, modelos, modeloItens, modeloFuncoes, config] = q.map(r => r.data);
-    setD({ profiles, ministerios, membros, eventos, escalas, patrimonio, itens, anexos, equipe, modelos, modeloItens, modeloFuncoes, pdf: (config && config[0] && config[0].pdf) || {} });
-  }, [notify]);
+    setD({ profiles: profiles.filter(p => p.papel !== "dispositivo" || p.id === uid), ministerios, membros, eventos, escalas, patrimonio, itens, anexos, equipe, modelos, modeloItens, modeloFuncoes, pdf: (config && config[0] && config[0].pdf) || {} });
+  }, [notify, uid]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { const h = () => setTab((location.hash || "#inicio").slice(1)); addEventListener("hashchange", h); return () => removeEventListener("hashchange", h); }, []);
 
@@ -1352,7 +1438,7 @@ function Equipes() {
         <div class="row between"><div><b>${p.nome}</b>${p.telefone && html`<div class="mut">${p.telefone}</div>`}
           <div class="mut">${a.membros.filter(x => x.profile_id === p.id).map(x => a.ministerios.find(m => m.id === x.ministerio_id)?.nome).filter(Boolean).join(", ")}</div></div>
           ${a.isAdmin && p.id !== a.uid ? html`<select style="width:auto" value=${p.papel} onChange=${e => a.run(sb.from("profiles").update({ papel: e.target.value }).eq("id", p.id), "Papel alterado")}>
-            ${Object.entries(PAPEIS).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select>` : html`<${Chip} k=${p.papel} map=${PAPEIS} />`}
+            ${Object.entries(PAPEIS).filter(([k]) => k !== "dispositivo").map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select>` : html`<${Chip} k=${p.papel} map=${PAPEIS} />`}
         </div></div>`)}
       ${a.isAdmin && html`<p class="mut">Líderes podem criar eventos, montar programas e cuidar do patrimônio. O líder de cada equipe monta a escala dela.</p>`}
     `}
@@ -1417,6 +1503,7 @@ function Perfil() {
     ${a.isAdmin && html`<div class="card"><h3>Aparência do PDF</h3><div class="mut" style="margin-bottom:8px">Estilo, cores e logo do programa impresso. Para ver o resultado enquanto ajusta, abra um evento, clique em "Gerar PDF" e depois em "Aparência".</div>
       <button class="btn sec" onClick=${() => setApar(true)}>Configurar</button></div>`}
     ${apar && html`<${AparenciaForm} onClose=${() => setApar(false)} />`}
+    ${a.isAdmin && html`<${Dispositivos} />`}
     <button class="btn err" style="width:100%" onClick=${() => sb.auth.signOut()}>Sair</button>
   `;
 }
