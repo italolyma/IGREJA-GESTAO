@@ -385,6 +385,9 @@ html.modo-barra .toast{bottom:4px;font-size:12px;padding:4px 10px}
 .btm{margin-left:8px;font-variant-numeric:tabular-nums;font-weight:800;font-size:20px;flex:none}.bover{color:#ff5b4d}
 .bgo{flex:none;width:34px;height:34px;border-radius:50%;border:0;background:#1f8f4e;color:#fff;font-size:14px;cursor:pointer}
 .bx{flex:none;width:26px;height:26px;border-radius:50%;border:0;background:rgba(255,255,255,.1);color:#cfd8e3;cursor:pointer;font-size:12px}
+.vivo{border:1px solid #1f8f4e;background:#fff;color:#1f8f4e;border-radius:999px;font-size:12px;font-weight:700;padding:3px 10px;margin-right:6px;cursor:pointer;white-space:nowrap}
+.vivo.on{background:#c0392b;border-color:#c0392b;color:#fff}
+.realp{font-size:12px;font-weight:600;color:#1f8f4e;margin-top:2px}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
@@ -926,6 +929,8 @@ function Programa({ ev }) {
   const [rapida, setRapida] = useState(false);
   const usarModelo = async id => { if (await aplicarModelo(a, id, [ev.id])) { a.notify("Modelo aplicado — ajuste a ordem, os hinos e os nomes"); a.load(); } };
   const total = itens.reduce((s, i) => s + (i.duracao_min || 0), 0);
+  const aoVivo = podeMarcar(a) && (new Date(ev.inicio).toDateString() === new Date().toDateString() || itens.some(x => x.inicio_real));
+  const prevP = finais(itens);
   let secAtual = null;
   const ult = itens[itens.length - 1];
 
@@ -973,10 +978,15 @@ function Programa({ ev }) {
           <div style="flex:1;min-width:0">
             <div class="row between"><b>${i.titulo}</b>
               <div class="row" style="gap:0">
+                ${aoVivo && (i.inicio_real && !i.fim_real
+                  ? html`<button class="vivo on" title="Terminar este item" onClick=${() => marcar(a, i, "terminar")}>■ Terminar</button>`
+                  : html`<button class="vivo" title=${i.fim_real ? "Recomeçar" : "Começar este item agora"} onClick=${() => marcar(a, i, "iniciar")}>${i.fim_real ? "✓" : "▶ Começar"}</button>`)}
                 ${a.isLider && html`<button class="ib" title="Subir" onClick=${() => mover(i, -1)}>↑</button><button class="ib" title="Descer" onClick=${() => mover(i, 1)}>↓</button>`}
                 ${podeEditar && html`<button class="ib" title="Editar" onClick=${() => setEditItem(i)}>✏️</button>`}
               </div></div>
             <div class="mut">${resp ? "👤 " + resp : html`<i>sem responsável</i>`}${i.duracao_min ? ` · ${i.duracao_min} min` : ""}</div>
+            ${i.inicio_real && html`<div class="realp">${i.fim_real ? "✓ " : "● ao vivo desde "}${hhmm(i.inicio_real)}${i.fim_real ? "–" + hhmm(i.fim_real) + " (" + minEntre(i.inicio_real, i.fim_real) + " min)" : ""} · ${fmtDif(difPrevisto(prevP[n].ini, i.inicio_real))}
+              ${aoVivo && html` <button class="ib" title="Desfazer marcação" onClick=${() => marcar(a, i, "desfazer")}>↺</button>`}</div>`}
             ${i.obs && html`<div style="font-size:13px;margin-top:3px;white-space:pre-wrap">${i.obs}</div>`}
             ${i.roteiro && html`<div class="mut" style="margin-top:3px">📝 com texto de fala</div>`}
             ${i.midia && html`<div class="mut" style="margin-top:3px">🖥 com roteiro da mídia</div>`}
