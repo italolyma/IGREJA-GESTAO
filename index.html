@@ -388,6 +388,43 @@ html.modo-barra .toast{bottom:4px;font-size:12px;padding:4px 10px}
 .vivo{border:1px solid #1f8f4e;background:#fff;color:#1f8f4e;border-radius:999px;font-size:12px;font-weight:700;padding:3px 10px;margin-right:6px;cursor:pointer;white-space:nowrap}
 .vivo.on{background:#c0392b;border-color:#c0392b;color:#fff}
 .realp{font-size:12px;font-weight:600;color:#1f8f4e;margin-top:2px}
+.pmsubi{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px;margin-top:6px}
+.pmsubi .pmfiles{margin:0}
+.evbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.evbar .btn{padding:9px 14px;font-size:14px}.evtot{margin-left:auto;font-size:13px}
+.btn.lt{background:transparent;color:var(--azul);border:1px solid var(--borda)}
+.menu-w{position:relative;display:inline-block}
+.menu{position:absolute;top:calc(100% + 4px);left:0;z-index:40;background:#fff;border:1px solid var(--borda);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.14);padding:6px;min-width:230px;display:flex;flex-direction:column}
+.menu.dir{left:auto;right:0}
+.menu button,.menu a{border:0;background:none;text-align:left;padding:9px 10px;border-radius:8px;font-size:14px;color:var(--txt);cursor:pointer;text-decoration:none;white-space:nowrap}
+.menu button:hover,.menu a:hover{background:#f1efe9}.menu hr{border:0;border-top:1px solid var(--borda);margin:4px 0}.menu .del{color:#c0392b}
+.passos{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:center;font-size:13px;color:var(--mut)}.passos b{background:var(--azul);color:#fff;border-radius:50%;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;font-size:11px}.passos span{opacity:.5}
+.card.prog{padding:8px 14px 14px}
+.psec{margin:16px 0 4px;display:flex;align-items:center;gap:10px;font-size:11px;font-weight:800;letter-spacing:.1em;color:var(--azul);text-transform:uppercase}
+.psec::after{content:"";flex:1;border-top:1px solid var(--borda)}
+.pl{display:grid;grid-template-columns:48px 1fr auto;gap:10px;padding:9px 0;align-items:start}
+.pl+.pl,.ins+.pl{border-top:1px solid #efece5}
+.plh{font-weight:700;font-size:13px;color:var(--azul);padding-top:1px;font-variant-numeric:tabular-nums}.plh.prevh{opacity:.45;font-weight:500}
+.plt{cursor:pointer;line-height:1.35}.plt b{font-weight:600}.plr{color:#9a7b3c;font-weight:500}
+.pld{margin-left:8px;font-size:12px;color:var(--mut);background:#f1efe9;border-radius:6px;padding:1px 6px}
+.tagm{margin-left:8px;font-size:11px;color:#8a6d1d;background:#fbf1d5;border-radius:6px;padding:1px 6px;white-space:nowrap}
+.plo{font-size:13px;margin-top:3px;white-space:pre-wrap;color:#555}
+.plx{margin-top:4px}
+.pla{display:flex;gap:4px;align-items:center}
+.ib.mais{font-size:20px;line-height:1;padding:0 8px;color:#8a877f}
+.vivo{width:30px;height:30px;padding:0;margin:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px}
+.pl.vivoP{background:#fff8e6;margin:0 -14px;padding:9px 14px;border-radius:10px}.pl.feitoP .plt{opacity:.55}
+.sub{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px;font-size:14px;padding:3px 0 3px 2px}
+.sub .subi{border:0;background:#f1efe9;border-radius:8px;width:28px;height:26px;cursor:pointer;font-size:14px;flex:none}
+.sub .subt{cursor:text;min-width:0}.sub.somidia .subt{opacity:.7}
+.sub .subb{opacity:0;transition:opacity .15s;margin-left:auto;display:flex}.sub:hover .subb,.sub:focus-within .subb{opacity:1}
+@media (hover:none){.sub .subb{opacity:.6}}
+.sub .anexo{margin:0;padding:2px 8px;font-size:12px}
+.subin{flex:1;min-width:160px;padding:5px 8px;font-size:14px;margin:0}
+.sub.novo select{width:auto;padding:5px 6px;margin:0;font-size:13px}.sub.novo input{flex:1;min-width:160px;padding:6px 8px;margin:0;font-size:14px}
+.lja{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--borda);font-size:14px}
+.pm .sheet-bg{z-index:60}
+.ljc{width:6px;align-self:stretch;border-radius:3px;flex:none;border:1px solid rgba(0,0,0,.1)}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
@@ -429,6 +466,30 @@ const FUNCOES_PADRAO = ["ANCIÃO DO MÊS", "ANCIÃO DO DIA", "GESTÃO DE CULTO",
 const SECOES_PADRAO = ["08:45 BOAS-VINDAS", "09:00 ESCOLA SABATINA", "10:00 CULTO DIVINO"];
 const RED = /^(HINO|V[ÍI]DEO|SLIDE|(?:\d[ªa]\s*)?MENS(?:AGEM|\.)?\s*MUSICAL)/i;
 const marca = t => { const m = t.match(RED); return m ? html`<span class="pred">${m[0]}</span>${t.slice(m[0].length)}` : t; };
+// ===== subitens: músicas, vídeos, slides dentro de uma parte do programa =====
+const SUB = { hino: ["🎵", "HINO"], musica: ["🎶", "MÚSICA"], video: ["🎬", "VÍDEO"], slide: ["🖼", "SLIDE"], texto: ["📝", ""] };
+const subsDe = (a, i) => (a.subs || []).filter(s => s.pai_id === i.id).sort((x, y) => x.ordem - y.ordem);
+const linhaSub = s => s.tipo_sub && s.tipo_sub !== "texto" ? SUB[s.tipo_sub][1] + " – " + (s.titulo || "") : (s.titulo || "");
+const linhasDe = (a, i) => [...subsDe(a, i).filter(s => s.titulo && !s.so_midia).map(linhaSub), ...(i.obs || "").split("\n").map(l => l.trim()).filter(Boolean)];
+function tipoPorTexto(t, padrao) {
+  if (/^v[ií]deo/i.test(t)) return "video"; if (/^slide/i.test(t)) return "slide"; if (/^hino|\bHA\s*\d|h\.a\./i.test(t)) return "hino";
+  if (/^(m[uú]sica|playback|louvor|c[aâ]ntico)/i.test(t)) return "musica"; return padrao;
+}
+const limpaPrefixo = t => t.replace(/^(v[ií]deo|slide|hino|m[uú]sica|playback|louvor|c[aâ]ntico)\s*(\(\d+['′]?\))?\s*[–-]\s*/i, "").trim();
+function linhasParaSubs(obs) { // linhas "HINO – …" do modelo viram subitens; o resto continua como observação
+  const subs = [], notas = [];
+  (obs || "").split("\n").map(l => l.trim()).filter(Boolean).forEach(l => { const t = tipoPorTexto(l, null); if (t) subs.push({ tipo_sub: t, titulo: limpaPrefixo(l) }); else notas.push(l); });
+  return { subs, obs: notas.join("\n") || null };
+}
+async function inserirComSubs(rows) { // rows: [{...item, _subs:[{tipo_sub,titulo}]}]
+  const limpos = rows.map(({ _subs, ...r }) => r);
+  const { data, error } = await sb.from("programa_itens").insert(limpos).select("id");
+  if (error) return error;
+  const subs = []; data.forEach((d, k) => (rows[k]._subs || []).forEach((s, n) => subs.push({ evento_id: rows[k].evento_id, pai_id: d.id, ordem: n + 1, titulo: s.titulo, tipo_sub: s.tipo_sub })));
+  if (subs.length) { const r = await sb.from("programa_itens").insert(subs); if (r.error) return r.error; }
+  return null;
+}
+
 // ===== horários encadeados: cada item começa quando o anterior termina (horário + duração) =====
 function finais(lista) {
   let fimAnt = "";
@@ -664,7 +725,7 @@ function Main({ uid }) {
     ]);
     const err = q.find(r => r.error); if (err) { notify(err.error.message, true); return; }
     const [profiles, ministerios, membros, eventos, escalas, patrimonio, itens, anexos, equipe, modelos, modeloItens, modeloFuncoes, config] = q.map(r => r.data);
-    setD({ profiles: profiles.filter(p => p.papel !== "dispositivo" || p.id === uid), ministerios, membros, eventos, escalas, patrimonio, itens, anexos, equipe, modelos, modeloItens, modeloFuncoes, pdf: (config && config[0] && config[0].pdf) || {} });
+    setD({ profiles: profiles.filter(p => p.papel !== "dispositivo" || p.id === uid), ministerios, membros, eventos, escalas, patrimonio, itens: itens.filter(i => !i.pai_id), subs: itens.filter(i => i.pai_id), anexos, equipe, modelos, modeloItens, modeloFuncoes, pdf: (config && config[0] && config[0].pdf) || {} });
   }, [notify, uid]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { // programa ao vivo: quando alguém marca começo/fim, todos veem na hora
@@ -820,10 +881,10 @@ async function aplicarModelo(a, mid, evIds) {
   const m = a.modelos.find(x => x.id === mid), mi = a.modeloItens.filter(i => i.modelo_id === mid), mf = a.modeloFuncoes.filter(f => f.modelo_id === mid);
   const itens = [], funcs = [];
   evIds.forEach(id => {
-    mi.forEach(i => itens.push({ evento_id: id, ordem: i.ordem, secao: i.secao, horario: i.horario, titulo: i.titulo, duracao_min: i.duracao_min, obs: i.obs, roteiro: i.roteiro }));
+    mi.forEach(i => { const c = linhasParaSubs(i.obs); itens.push({ evento_id: id, ordem: i.ordem, secao: i.secao, horario: i.horario, titulo: i.titulo, duracao_min: i.duracao_min, obs: c.obs, roteiro: i.roteiro, _subs: c.subs }); });
     if (!a.equipe.some(x => x.evento_id === id)) mf.forEach(f => funcs.push({ evento_id: id, funcao: f.funcao, ordem: f.ordem }));
   });
-  if (itens.length) { const { error } = await sb.from("programa_itens").insert(itens); if (error) { a.notify(error.message, true); return false; } }
+  if (itens.length) { const error = await inserirComSubs(itens); if (error) { a.notify(error.message, true); return false; } }
   if (funcs.length) await sb.from("equipe_dia").insert(funcs);
   if (m && m.chegada) await sb.from("eventos").update({ chegada: m.chegada }).in("id", evIds).is("chegada", null);
   return true;
@@ -903,7 +964,7 @@ function textoPrograma(a, ev) {
     if (i.secao && i.secao !== sec) { t += `\n*${i.secao}*\n`; sec = i.secao; } else if (sec === null) { t += "\n"; sec = ""; }
     const resp = i.responsavel_id ? a.nome(i.responsavel_id) : i.responsavel_nome;
     t += `${i.horario ? i.horario + " " : "• "}${i.titulo}${i.duracao_min ? ` (${i.duracao_min}')` : ""}${resp ? " — *" + resp + "*" : ""}\n`;
-    (i.obs || "").split("\n").filter(Boolean).forEach(l => { t += `      ${l}\n`; });
+    linhasDe(a, i).forEach(l => { t += `      ${l}\n`; });
     a.anexos.filter(x => x.item_id === i.id && x.tipo === "link").forEach(x => { t += `      🔗 ${x.titulo}: ${x.url}\n`; });
   });
   const gerais = a.anexos.filter(x => x.evento_id === ev.id && !x.item_id && x.tipo === "link");
@@ -927,6 +988,9 @@ function Programa({ ev }) {
   const [copiar, setCopiar] = useState(false);
   const [salvarM, setSalvarM] = useState(false);
   const [rapida, setRapida] = useState(false);
+  const [menuComp, setMenuComp] = useState(false);
+  const [menuIt, setMenuIt] = useState(null);
+  const [novoSub, setNovoSub] = useState(null);
   const usarModelo = async id => { if (await aplicarModelo(a, id, [ev.id])) { a.notify("Modelo aplicado — ajuste a ordem, os hinos e os nomes"); a.load(); } };
   const total = itens.reduce((s, i) => s + (i.duracao_min || 0), 0);
   const aoVivo = podeMarcar(a) && (new Date(ev.inicio).toDateString() === new Date().toDateString() || itens.some(x => x.inicio_real));
@@ -951,18 +1015,22 @@ function Programa({ ev }) {
   const wa = "https://wa.me/?text=" + encodeURIComponent(textoPrograma(a, ev));
 
   return html`
-    <div class="row wrap" style="margin-bottom:10px">
-      <a class="btn wa sm" href=${wa} target="_blank" rel="noopener" style="text-decoration:none">Enviar no WhatsApp</a>
-      <button class="btn sm" onClick=${() => a.painel(ev.id)}>🖥 Painel da mídia</button>
-      <button class="btn sec sm" onClick=${() => a.imprimir(ev.id)}>📄 Gerar PDF</button>
-      <button class="btn sec sm" onClick=${compartilhar}>Copiar texto</button>
-      ${a.isLider && itens.length > 0 && html`<button class=${"btn sm " + (rapida ? "" : "sec")} onClick=${() => setRapida(!rapida)}>${rapida ? "✓ Concluir edição rápida" : "⚡ Edição rápida"}</button>`}
-      ${total > 0 && html`<span class="mut">⏱ ${total} min no total</span>`}
+    <div class="evbar">
+      <button class="btn" onClick=${() => a.painel(ev.id)}>🖥 Painel da mídia</button>
+      <button class="btn sec" onClick=${() => a.imprimir(ev.id)}>📄 PDF</button>
+      <div class="menu-w">
+        <button class="btn sec" onClick=${() => setMenuComp(!menuComp)}>Compartilhar ▾</button>
+        ${menuComp && html`<div class="menu" onMouseLeave=${() => setMenuComp(false)}>
+          <a href=${wa} target="_blank" rel="noopener" onClick=${() => setMenuComp(false)}>💬 Enviar no WhatsApp</a>
+          <button onClick=${() => { compartilhar(); setMenuComp(false); }}>📋 Copiar texto</button></div>`}
+      </div>
+      ${a.isLider && itens.length > 0 && html`<button class=${"btn " + (rapida ? "" : "lt")} onClick=${() => setRapida(!rapida)}>${rapida ? "✓ Concluir edição rápida" : "⚡ Edição rápida"}</button>`}
+      ${total > 0 && html`<span class="mut evtot">⏱ ${total} min</span>`}
     </div>
     ${(() => { const r = itens.find(i => i.inicio_real && !i.fim_real); return r && html`<div class="card livebar" onClick=${() => a.painel(ev.id)}><span class="ao">● AO VIVO</span> <b>${r.titulo}</b> <span class="mut">desde ${hhmm(r.inicio_real)} · abrir painel</span></div>`; })()}
-    ${rapida ? html`<${EdicaoRapida} ev=${ev} itens=${itens} />` : html`<div class="card">
+    ${rapida ? html`<${EdicaoRapida} ev=${ev} itens=${itens} />` : html`<div class="card prog">
       ${itens.length === 0 ? html`<div class="empty" style="padding:10px">
-          ${a.isLider ? "Comece por um modelo:" : "Programa vazio."}
+          ${a.isLider ? html`<div class="passos"><b>1</b> Escolha um modelo <span>→</span> <b>2</b> Ajuste partes e nomes <span>→</span> <b>3</b> Coloque músicas e vídeos <span>→</span> <b>4</b> Compartilhe</div>` : "Programa vazio."}
           ${a.isLider && html`<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
             ${a.modelos.map(m => html`<button class="btn" key=${m.id} onClick=${() => usarModelo(m.id)}>${m.nome} <span style="opacity:.6;font-weight:400">· ${a.modeloItens.filter(i => i.modelo_id === m.id).length} itens</span></button>`)}
             <button class="btn sec" onClick=${() => setCopiar(true)}>Copiar de outro evento</button>
@@ -973,31 +1041,42 @@ function Programa({ ev }) {
         const anx = a.anexos.filter(x => x.item_id === i.id);
         const podeEditar = a.isLider || i.responsavel_id === a.uid;
         const cab = i.secao && i.secao !== secAtual; if (i.secao) secAtual = i.secao;
-        return html`<${React.Fragment} key=${i.id}>${cab && html`<div class="secao">${i.secao}</div>`}<div class="item">
-          ${i.horario ? html`<div class="hora">${i.horario}</div>` : html`<div class="num">${n + 1}</div>`}
-          <div style="flex:1;min-width:0">
-            <div class="row between"><b>${i.titulo}</b>
-              <div class="row" style="gap:0">
-                ${aoVivo && (i.inicio_real && !i.fim_real
-                  ? html`<button class="vivo on" title="Terminar este item" onClick=${() => marcar(a, i, "terminar")}>■ Terminar</button>`
-                  : html`<button class="vivo" title=${i.fim_real ? "Recomeçar" : "Começar este item agora"} onClick=${() => marcar(a, i, "iniciar")}>${i.fim_real ? "✓" : "▶ Começar"}</button>`)}
-                ${a.isLider && html`<button class="ib" title="Subir" onClick=${() => mover(i, -1)}>↑</button><button class="ib" title="Descer" onClick=${() => mover(i, 1)}>↓</button>`}
-                ${podeEditar && html`<button class="ib" title="Editar" onClick=${() => setEditItem(i)}>✏️</button>`}
-              </div></div>
-            <div class="mut">${resp ? "👤 " + resp : html`<i>sem responsável</i>`}${i.duracao_min ? ` · ${i.duracao_min} min` : ""}</div>
+        const subs = subsDe(a, i);
+        const hora = i.horario || prevP[n].ini;
+        return html`<${React.Fragment} key=${i.id}>${cab && html`<div class="psec"><span>${i.secao}</span></div>`}
+        <div class=${"pl" + (i.inicio_real && !i.fim_real ? " vivoP" : "") + (i.fim_real ? " feitoP" : "")}>
+          <div class=${"plh" + (i.horario ? "" : " prevh")}>${hora || "·"}</div>
+          <div class="plc">
+            <div class="plt" onClick=${() => podeEditar && setEditItem(i)}><b>${i.titulo}</b>${resp && html`<span class="plr"> · ${resp}</span>`}${i.duracao_min ? html`<span class="pld">${i.duracao_min}′</span>` : ""}${i.fora_liturgia ? html`<span class="tagm" title="Não vira linha no Louvor JA">fora da liturgia</span>` : ""}</div>
             ${i.inicio_real && html`<div class="realp">${i.fim_real ? "✓ " : "● ao vivo desde "}${hhmm(i.inicio_real)}${i.fim_real ? "–" + hhmm(i.fim_real) + " (" + minEntre(i.inicio_real, i.fim_real) + " min)" : ""} · ${fmtDif(difPrevisto(prevP[n].ini, i.inicio_real))}
               ${aoVivo && html` <button class="ib" title="Desfazer marcação" onClick=${() => marcar(a, i, "desfazer")}>↺</button>`}</div>`}
-            ${i.obs && html`<div style="font-size:13px;margin-top:3px;white-space:pre-wrap">${i.obs}</div>`}
-            ${i.roteiro && html`<div class="mut" style="margin-top:3px">📝 com texto de fala</div>`}
-            ${i.midia && html`<div class="mut" style="margin-top:3px">🖥 com roteiro da mídia</div>`}
-            ${anx.map(x => html`<${AnexoLinha} key=${x.id} x=${x} />`)}
-            <button class="btn sec sm" style="margin-top:6px;padding:4px 9px" onClick=${() => setAnexarEm(i.id)}>+ arquivo / link</button>
-          </div></div>
-          ${a.isLider && html`<button class="ins" title="Inserir um item aqui" onClick=${() => setEditItem({ evento_id: ev.id, titulo: "", depoisDe: i.id, ordem: i.ordem + 1, secao: (itens[n + 1] && itens[n + 1].secao === i.secao ? i.secao : i.secao) || "", horario: finais(itens)[n].fim })}><span>+ inserir aqui</span></button>`}</${React.Fragment}>`;
+            ${subs.map(x => html`<${SubItem} key=${x.id} x=${x} ev=${ev} onAnexar=${() => setAnexarEm(x.id)} />`)}
+            ${novoSub === i.id && html`<${NovoSub} pai=${i} ev=${ev} onClose=${() => setNovoSub(null)} />`}
+            ${i.obs && html`<div class="plo">${i.obs}</div>`}
+            ${(i.roteiro || i.midia) && html`<div class="plo mut">${i.roteiro ? "📝 texto de fala " : ""}${i.midia ? "🖥 roteiro da mídia" : ""}</div>`}
+            ${anx.length > 0 && html`<div class="plx">${anx.map(x => html`<${AnexoLinha} key=${x.id} x=${x} />`)}</div>`}
+          </div>
+          <div class="pla">
+            ${aoVivo && (i.inicio_real && !i.fim_real
+              ? html`<button class="vivo on" title="Terminar" onClick=${() => marcar(a, i, "terminar")}>■</button>`
+              : html`<button class="vivo" title=${i.fim_real ? "Recomeçar" : "Começar agora"} onClick=${() => marcar(a, i, "iniciar")}>${i.fim_real ? "✓" : "▶"}</button>`)}
+            ${(podeEditar || a.isLider) && html`<div class="menu-w"><button class="ib mais" title="Mais opções" onClick=${() => setMenuIt(menuIt === i.id ? null : i.id)}>⋯</button>
+              ${menuIt === i.id && html`<div class="menu dir" onMouseLeave=${() => setMenuIt(null)} onClick=${() => setMenuIt(null)}>
+                ${podeEditar && html`<button onClick=${() => setEditItem(i)}>✏️ Editar parte</button>`}
+                ${a.isLider && html`<button onClick=${() => setNovoSub(i.id)}>🎵 Adicionar música / vídeo</button>`}
+                <button onClick=${() => setAnexarEm(i.id)}>📎 Arquivo ou link</button>
+                ${a.isLider && html`<hr /><button onClick=${() => mover(i, -1)}>↑ Subir</button><button onClick=${() => mover(i, 1)}>↓ Descer</button>
+                  <button onClick=${() => setEditItem({ evento_id: ev.id, titulo: "", depoisDe: i.id, ordem: i.ordem + 1, secao: i.secao || "", horario: prevP[n].fim })}>＋ Inserir parte abaixo</button>
+                  <button onClick=${() => a.run(sb.from("programa_itens").update({ fora_liturgia: !i.fora_liturgia }).eq("id", i.id))}>${i.fora_liturgia ? "✓ Incluir na liturgia (Louvor JA)" : "⊘ Não levar para a liturgia"}</button>
+                  <hr /><button class="del" onClick=${() => confirm("Remover \"" + i.titulo + "\" e tudo dentro dela?") && a.run(sb.from("programa_itens").delete().eq("id", i.id), "Parte removida")}>🗑 Remover</button>`}
+              </div>`}</div>`}
+          </div>
+        </div>
+        ${a.isLider && html`<button class="ins" title="Inserir uma parte aqui" onClick=${() => setEditItem({ evento_id: ev.id, titulo: "", depoisDe: i.id, ordem: i.ordem + 1, secao: i.secao || "", horario: prevP[n].fim })}><span>+ inserir aqui</span></button>`}</${React.Fragment}>`;
       })}
-      ${a.isLider && itens.length > 0 && html`<div class="row" style="margin-top:10px;border-top:1px solid var(--borda);padding-top:10px">
-        <button class="btn sm" onClick=${() => setEditItem({ evento_id: ev.id, titulo: "", ordem: (ult?.ordem || 0) + 1, secao: ult?.secao || "", horario: (finais(itens)[itens.length - 1] || {}).fim || "" })}>+ Item</button>
-        <button class="btn sec sm" onClick=${() => setSalvarM(true)}>Salvar como modelo</button></div>`}
+      ${a.isLider && itens.length > 0 && html`<div class="row" style="margin-top:12px;gap:8px">
+        <button class="btn sm" onClick=${() => setEditItem({ evento_id: ev.id, titulo: "", ordem: (ult?.ordem || 0) + 1, secao: ult?.secao || "", horario: (finais(itens)[itens.length - 1] || {}).fim || "" })}>+ Parte</button>
+        <button class="btn lt sm" onClick=${() => setSalvarM(true)}>Salvar como modelo</button></div>`}
     </div>`}
     <${RelatorioReal} itens=${itens} />
 
@@ -1005,13 +1084,55 @@ function Programa({ ev }) {
     <div class="card">
       ${gerais.length === 0 && html`<div class="mut">Nada enviado ainda.</div>`}
       ${gerais.map(x => html`<${AnexoLinha} key=${x.id} x=${x} />`)}
-      <button class="btn sec sm" style="margin-top:8px" onClick=${() => setAnexarEm(null)}>+ Enviar arquivo ou link</button>
+      <button class="btn lt sm" style="margin-top:8px" onClick=${() => setAnexarEm(null)}>+ Enviar arquivo ou link</button>
     </div>
     ${editItem && html`<${ItemForm} item=${editItem} onClose=${() => setEditItem(null)} />`}
     ${anexarEm !== undefined && html`<${AnexoForm} ev=${ev} itemId=${anexarEm} onClose=${() => setAnexarEm(undefined)} />`}
     ${copiar && html`<${CopiarPrograma} ev=${ev} onClose=${() => setCopiar(false)} />`}
     ${salvarM && html`<${SalvarModelo} ev=${ev} onClose=${() => setSalvarM(false)} />`}
   `;
+}
+
+function SubItem({ x, ev, onAnexar }) {
+  const a = useApp();
+  const [ed, setEd] = useState(false);
+  const [t, setT] = useState(x.titulo || "");
+  const anx = a.anexos.filter(y => y.item_id === x.id);
+  const ordem = ["hino", "musica", "video", "slide", "texto"];
+  const salvar = async patch => { const { error } = await sb.from("programa_itens").update(patch).eq("id", x.id); if (error) a.notify(error.message, true); else a.load(); };
+  const irmaos = (a.subs || []).filter(s => s.pai_id === x.pai_id).sort((p, q) => p.ordem - q.ordem);
+  const subir = async () => { const k = irmaos.indexOf(x); if (k < 1) return; const o = irmaos[k - 1];
+    await Promise.all([sb.from("programa_itens").update({ ordem: k }).eq("id", x.id), sb.from("programa_itens").update({ ordem: k + 1 }).eq("id", o.id)]); a.load(); };
+  return html`<div class=${"sub" + (x.so_midia ? " somidia" : "")}>
+    <button class="subi" title=${a.isLider ? "Trocar tipo (hino, música, vídeo, slide, texto)" : ""} onClick=${() => a.isLider && salvar({ tipo_sub: ordem[(ordem.indexOf(x.tipo_sub || "texto") + 1) % ordem.length] })}>${SUB[x.tipo_sub || "texto"][0]}</button>
+    ${ed ? html`<input class="subin" autoFocus value=${t} onInput=${e => setT(e.target.value)} onBlur=${() => { setEd(false); if (t !== x.titulo) salvar({ titulo: t, tipo_sub: tipoPorTexto(t, x.tipo_sub) }); }}
+          onKeyDown=${e => { if (e.key === "Enter") e.target.blur(); if (e.key === "Escape") { setT(x.titulo || ""); setEd(false); } }} />`
+      : html`<span class="subt" onClick=${() => a.isLider && setEd(true)}>${x.titulo ? limpaPrefixo(x.titulo) : html`<i class="mut">${SUB[x.tipo_sub || "texto"][1].toLowerCase() || "item"} a definir — toque para escrever</i>`}</span>`}
+    ${x.so_midia && html`<span class="tagm" title="Não aparece no PDF nem no WhatsApp">só mídia</span>`}
+    ${anx.map(y => html`<${AnexoLinha} key=${y.id} x=${y} />`)}
+    ${a.isLider && html`<span class="subb">
+      <button class="ib" title="Arquivo ou link deste item" onClick=${onAnexar}>📎</button>
+      <button class="ib" title=${x.so_midia ? "Mostrar também no PDF" : "Só para a mídia (não sai no PDF)"} onClick=${() => salvar({ so_midia: !x.so_midia })}>${x.so_midia ? "👁" : "🖥"}</button>
+      <button class="ib" title="Subir" onClick=${subir}>↑</button>
+      <button class="ib" title="Remover" onClick=${() => confirm("Remover \"" + (x.titulo || "item") + "\"?") && a.run(sb.from("programa_itens").delete().eq("id", x.id))}>✕</button></span>`}
+  </div>`;
+}
+function NovoSub({ pai, ev, onClose }) {
+  const a = useApp();
+  const padrao = /v[ií]deo|minuto|informativo|provai/i.test(pai.titulo) ? "video" : /slide|pastoral|sermão|sermao/i.test(pai.titulo) ? "slide" : /hino|louvor|ora[cç][aã]o|introito|entrada/i.test(pai.titulo) ? "hino" : "musica";
+  const [tipo, setTipo] = useState(padrao); const [t, setT] = useState("");
+  async function add(e) {
+    e && e.preventDefault(); const titulo = limpaPrefixo(t.trim()); if (!titulo) return onClose();
+    const n = (a.subs || []).filter(s => s.pai_id === pai.id).length + 1;
+    const { error } = await sb.from("programa_itens").insert({ evento_id: ev.id, pai_id: pai.id, ordem: n, titulo, tipo_sub: tipoPorTexto(t, tipo) });
+    if (error) return a.notify(error.message, true);
+    setT(""); a.load();
+  }
+  return html`<form class="sub novo" onSubmit=${add}>
+    <select value=${tipo} onChange=${e => setTipo(e.target.value)}>${Object.entries(SUB).map(([k, v]) => html`<option value=${k}>${v[0]} ${v[1] || "TEXTO"}</option>`)}</select>
+    <input autoFocus placeholder=${tipo === "video" ? "Nome do vídeo" : tipo === "slide" ? "Nome do slide" : "Ex.: Vinde, povo do Senhor (HA 12)"} value=${t} onInput=${e => setT(e.target.value)} onKeyDown=${e => e.key === "Escape" && onClose()} />
+    <button class="btn sm">Adicionar</button><button type="button" class="ib" onClick=${onClose}>✕</button>
+  </form>`;
 }
 
 function EdicaoRapida({ ev, itens }) {
@@ -1053,7 +1174,7 @@ function SalvarModelo({ ev, onClose }) {
     e.preventDefault();
     const { data, error } = await sb.from("modelos").insert({ nome: nome.trim(), chegada: ev.chegada || null }).select("id").single();
     if (error) return a.notify(error.message, true);
-    const itens = a.itens.filter(i => i.evento_id === ev.id).map(i => ({ modelo_id: data.id, ordem: i.ordem, secao: i.secao, horario: i.horario, titulo: i.titulo, duracao_min: i.duracao_min, obs: i.obs, roteiro: i.roteiro }));
+    const itens = a.itens.filter(i => i.evento_id === ev.id).map(i => ({ modelo_id: data.id, ordem: i.ordem, secao: i.secao, horario: i.horario, titulo: i.titulo, duracao_min: i.duracao_min, obs: linhasDe(a, i).join("\n") || null, roteiro: i.roteiro }));
     const funcs = a.equipe.filter(x => x.evento_id === ev.id).map(x => ({ modelo_id: data.id, funcao: x.funcao, ordem: x.ordem }));
     if (itens.length) await sb.from("modelo_itens").insert(itens);
     if (funcs.length) await sb.from("modelo_funcoes").insert(funcs);
@@ -1075,11 +1196,12 @@ function CopiarPrograma({ ev, onClose }) {
   const a = useApp();
   const fontes = a.eventos.filter(e => e.id !== ev.id && a.itens.some(i => i.evento_id === e.id)).reverse();
   async function copiar(src) {
-    const rows = a.itens.filter(i => i.evento_id === src.id).map(i => ({ evento_id: ev.id, titulo: i.titulo, ordem: i.ordem, duracao_min: i.duracao_min, secao: i.secao, horario: i.horario, obs: i.obs, roteiro: i.roteiro, responsavel_id: null, responsavel_nome: null }));
+    const rows = a.itens.filter(i => i.evento_id === src.id).map(i => ({ evento_id: ev.id, titulo: i.titulo, ordem: i.ordem, duracao_min: i.duracao_min, secao: i.secao, horario: i.horario, obs: i.obs, roteiro: i.roteiro, responsavel_id: null, responsavel_nome: null, _subs: subsDe(a, i).map(x => ({ tipo_sub: x.tipo_sub, titulo: x.titulo })) }));
     const funcs = a.equipe.some(x => x.evento_id === ev.id) ? [] : a.equipe.filter(x => x.evento_id === src.id).map(x => ({ evento_id: ev.id, funcao: x.funcao, ordem: x.ordem, nome: null }));
     if (funcs.length) await sb.from("equipe_dia").insert(funcs);
     if (!ev.chegada && src.chegada) await sb.from("eventos").update({ chegada: src.chegada }).eq("id", ev.id);
-    if (await a.run(sb.from("programa_itens").insert(rows), "Programa copiado — troque hinos e nomes")) onClose();
+    const e = await inserirComSubs(rows); if (e) return a.notify(e.message, true);
+    a.notify("Programa copiado — troque hinos e nomes"); await a.load(); onClose();
   }
   return html`<${Sheet} title="Copiar programa de…" onClose=${onClose}>
     ${fontes.length === 0 ? html`<div class="empty">Nenhum evento com programa ainda.</div>` :
@@ -1136,7 +1258,8 @@ function ItemForm({ item: item0, onClose }) {
           html`<select value=${f.responsavel_id} onChange=${set("responsavel_id")}><option value="">— ninguém ainda —</option>${a.profiles.map(p => html`<option value=${p.id}>${p.nome}</option>`)}</select>`}`}
       <div class="grid2" style="grid-template-columns:110px 1fr"><div><label>Duração (min)</label><input type="number" min="0" value=${f.duracao_min} onInput=${set("duracao_min")} /></div>
       ${!so && html`<div><label>Bloco (opcional)</label><${CampoSugestao} value=${f.secao} onInput=${set("secao")} placeholder="Ex.: 10:00 CULTO DIVINO" opcoes=${secoes} /></div>`}</div>
-      <label>Linhas abaixo (uma por linha: hinos, vídeos, avisos)</label><textarea value=${f.obs} onInput=${set("obs")} placeholder=${"HINO – A DEUS DEMOS GLÓRIA (H.A. 19)\nHINO – MEU PASTOR"} />
+      <label>Observação (aparece embaixo da parte)</label><textarea value=${f.obs} onInput=${set("obs")} placeholder="Ex.: Colocar o tempo de 47 minutos" />
+      <div class="mut" style="font-size:12px;margin-top:-4px">Músicas, hinos e vídeos agora são adicionados na lista, pelo ⋯ → Adicionar música / vídeo.</div>
       ${!so && html`<label>🖥 Roteiro da mídia (o que vai no telão)</label><textarea value=${f.midia} onInput=${set("midia")} placeholder=${"Ex.: Letra do hino 19 · depois slide do tema"} />`}
       ${maisTexto ? html`<label>Texto de fala (sai no PDF abaixo do item)</label><textarea style="min-height:140px" value=${f.roteiro} onInput=${set("roteiro")} />` :
         html`<button type="button" class="btn sec sm" style="margin-top:10px" onClick=${() => setMaisTexto(true)}>+ Texto de fala (ex.: boas-vindas)</button>`}
@@ -1287,9 +1410,8 @@ function carregaJSZip() {
   if (window.JSZip) return Promise.resolve(window.JSZip);
   return new Promise((ok, erro) => { const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"; sc.onload = () => ok(window.JSZip); sc.onerror = () => erro(new Error("Não consegui carregar o gerador de zip")); document.head.appendChild(sc); });
 }
-async function exportarLouvorJA(a, ev, progresso) {
-  const JSZip = await carregaJSZip();
-  const zip = new JSZip();
+async function exportarLouvorJA(a, ev, progresso, simular) {
+  const zip = simular ? null : new (await carregaJSZip())();
   const itens = a.itens.filter(i => i.evento_id === ev.id);
   const p2 = n => String(n).padStart(2, "0");
   const base = new Date(); let seq = 0;
@@ -1303,7 +1425,8 @@ async function exportarLouvorJA(a, ev, progresso) {
   const ehYT = ehLinkYouTube;
   const d0 = new Date(ev.inicio);
   const nomeZip = ("Liturgia_" + ev.titulo + "_" + p2(d0.getDate()) + "-" + p2(d0.getMonth() + 1) + "-" + d0.getFullYear() + "_llja.zip").replace(/[\\/:*?"<>|]/g, "_");
-  const totalArq = blocos.reduce((t, b) => t + b.anexos.filter(x => x.tipo !== "link" || (D && ehYT(x.url))).length, 0); let feitos = 0;
+  const ehMidia = x => x.tipo !== "link" || (D && ehYT(x.url));
+  const totalArq = blocos.reduce((t, b) => t + b.anexos.filter(ehMidia).length + (b.i ? subsDe(a, b.i).reduce((u, sb2) => u + a.anexos.filter(x => x.item_id === sb2.id && ehMidia(x)).length, 0) : 0), 0); let feitos = 0;
   const falhas = []; let tituloAtual = "";
   const solta = D ? D.aoProgressoVideo(x => progresso && progresso(x.juntando ? "Juntando áudio e vídeo " + feitos + " de " + totalArq + "…" : "Baixando vídeo " + feitos + " de " + totalArq + " do YouTube: " + Math.round(x.pct) + "%")) : null;
   try {
@@ -1314,6 +1437,7 @@ async function exportarLouvorJA(a, ev, progresso) {
   // um anexo vira uma linha "arquivo" do Louvor JA (arquivo enviado vai dentro do pacote; YouTube o programa baixa)
   async function linhaArquivo(x, tit, corL, nomeBase, i) {
     feitos++;
+    if (simular) return { id: novoId(), tipo: "arquivo", item: tit, cor: corL, subitem: (x.tipo === "link" ? "▸ YouTube: " : "Arquivo ") + x.titulo };
     if (x.tipo === "link") {
       progresso && progresso("Baixando vídeo " + feitos + " de " + totalArq + " do YouTube…");
       try {
@@ -1342,12 +1466,23 @@ async function exportarLouvorJA(a, ev, progresso) {
     const linhas = todas.filter(l => !notas.includes(l) && !/^[^–-]+[–-]\s*$/.test(l)); // "HINO –" vazio (do modelo) não entra
     const sobra = [...midias];
     const pega = teste => { const k = sobra.findIndex(teste); return k >= 0 ? sobra.splice(k, 1)[0] : null; };
-    const plano = linhas.map(l => { const t = tipoLinha(l); return { l, t, x: t === "video" ? pega(ehVideoArq) : t === "musica" ? (pega(ehAudioArq) || null) : null }; });
+    // subitens (cada um com seus próprios arquivos) + linhas antigas das observações
+    const plano = [];
+    for (const sx of (i ? subsDe(a, i) : [])) {
+      if (!sx.titulo && !a.anexos.some(x => x.item_id === sx.id)) continue;
+      const t = sx.tipo_sub === "video" ? "video" : sx.tipo_sub === "hino" || sx.tipo_sub === "musica" ? "musica" : "texto";
+      const ax = a.anexos.filter(x => x.item_id === sx.id);
+      const md = ax.filter(ehMidia), lk = ax.filter(x => !md.includes(x));
+      const l = linhaSub(sx);
+      if (!md.length) plano.push({ l, t, x: null, url: lk[0] && lk[0].url });
+      md.forEach((x, n) => plano.push({ l: n ? l + " (" + (n + 1) + ")" : l, t, x }));
+    }
+    linhas.forEach(l => { const t = tipoLinha(l); plano.push({ l, t, x: t === "video" ? pega(ehVideoArq) : t === "musica" ? (pega(ehAudioArq) || null) : null }); });
     const corItem = i ? cor(i) : "#000000";
     const nomeBase = (i ? (i.horario ? i.horario.replace(":", "h") + " " : "") + i.titulo : b.titulo);
     // linha principal do item (com o que sobrou de arquivos)
     const sub = [...notas, i && i.midia, ...links.map(l => l.titulo + ": " + l.url)].filter(Boolean).join(" · ");
-    if (!sobra.length) { const it = { id: novoId(), tipo: "anotacao", item: titulo, cor: corItem }; if (sub) it.subitem = sub; if (links[0]) it.url = links[0].url; out.push(it); }
+    if (!sobra.length && !(i && i.fora_liturgia)) { const it = { id: novoId(), tipo: "anotacao", item: titulo, cor: corItem }; if (sub) it.subitem = sub; if (links[0]) it.url = links[0].url; out.push(it); }
     for (let k = 0; k < sobra.length; k++) {
       const it = await linhaArquivo(sobra[k], k === 0 ? titulo : titulo + " (" + (k + 1) + ")", corItem, nomeBase + (k ? " " + (k + 1) : ""), i);
       if (k === 0 && links[0] && !it.url) it.url = links[0].url;
@@ -1359,12 +1494,13 @@ async function exportarLouvorJA(a, ev, progresso) {
       const tit = (m ? (p.t === "video" ? m[2] + " | " + m[1] : m[1]) : p.l).toUpperCase();
       const det = m && p.t !== "video" ? m[2] : null;
       if (p.x) { const it = await linhaArquivo(p.x, tit, corLinha(p.t), p.l.replace(/^(v[ií]deo|hino|m[uú]sica)\s*[–-]\s*/i, "").slice(0, 60) || nomeBase, i); out.push(it); continue; }
-      if (det) { out.push({ id: novoId(), tipo: "anotacao", item: tit, cor: corLinha(p.t), subitem: det }); continue; }
+      if (det) { const it = { id: novoId(), tipo: "anotacao", item: tit, cor: corLinha(p.t), subitem: det }; if (p.url) it.url = p.url; out.push(it); continue; }
       if (p.x) out.push(await linhaArquivo(p.x, tit, corLinha(p.t), p.l.replace(/^(v[ií]deo|hino|m[uú]sica)\s*[–-]\s*/i, "").slice(0, 60) || nomeBase, i));
       else out.push({ id: novoId(), tipo: "anotacao", item: tit, cor: corLinha(p.t) });
     }
   }
   } finally { solta && solta(); }
+  if (simular) return out;
   const nomeDia = ev.titulo;
   zip.file("liturgia.json", JSON.stringify({ schema: 1, exportedAt: new Date().toISOString(), name: nomeDia, color: "#00004F", items: out }, null, 2));
   progresso && progresso("Montando o pacote…");
@@ -1434,6 +1570,7 @@ function PainelMidia({ ev, onClose }) {
   const a = useApp();
   const [agora, setAgora] = useState(new Date());
   const [exp, setExp] = useState(null);
+  const [previa, setPrevia] = useState(null);
   useEffect(() => { const t1 = setInterval(() => setAgora(new Date()), 1000); const t2 = setInterval(() => a.load(), 60000); return () => { clearInterval(t1); clearInterval(t2); }; }, [a.load]);
   const itens = a.itens.filter(i => i.evento_id === ev.id);
   const gerais = a.anexos.filter(x => x.evento_id === ev.id && !x.item_id);
@@ -1466,6 +1603,7 @@ function PainelMidia({ ev, onClose }) {
       <div class="pmclock">${hm}</div>
       ${window.iasdDispositivo && window.iasdDispositivo.alternarBarra && html`<button class="pmf fx" title="Barra que fica por cima das outras janelas (Ctrl+Shift+B)" onClick=${() => window.iasdDispositivo.alternarBarra()}>▭ Barra flutuante</button>`}
       ${window.iasdDispositivo && window.iasdDispositivo.atualizarPrograma && html`<button class="pmf fx" title="Procura e instala a versão nova do programa" onClick=${() => window.iasdDispositivo.atualizarPrograma()}>⟳ Atualizar programa</button>`}
+      <button class="pmf fx" title="Mostra as linhas que vão para o Louvor JA" onClick=${async () => setPrevia(await exportarLouvorJA(a, ev, null, true))}>👁 Prévia da liturgia</button>
       <button class="pmf" disabled=${!!exp} title="Gera um arquivo para abrir no Louvor JA em Importar Avulsa" onClick=${async () => {
         try { setExp("Preparando…"); const r = await exportarLouvorJA(a, ev, setExp); if (r.falhas.length) a.notify("Não consegui baixar: " + r.falhas.join(" · "), true); else a.notify(r.n + " itens prontos para o Louvor JA"); }
         catch (e) { a.notify(e.message, true); } finally { setExp(null); } }}>${exp || "⬇ Louvor JA"}</button>
@@ -1481,6 +1619,10 @@ function PainelMidia({ ev, onClose }) {
       ${marca && prox && html`<button class="pmf go" onClick=${() => marcar(a, prox, "iniciar")}>▶ ${rodando ? "Próximo" : "Começar"}: ${prox.titulo.slice(0, 28)}</button>`}
       ${marca && rodando && !prox && html`<button class="pmf" onClick=${() => marcar(a, rodando, "terminar")}>■ Encerrar culto</button>`}
     </div>`}
+    ${previa && html`<div style="position:relative;z-index:60"><${Sheet} title="Como fica no Louvor JA" onClose=${() => setPrevia(null)}>
+      <div class="mut" style="margin-bottom:10px">${previa.length} linhas, na ordem da liturgia. Cada música e vídeo é uma linha; partes marcadas “fora da liturgia” não entram.</div>
+      ${previa.map((l, k) => html`<div class="lja" key=${k}><span class="ljc" style=${"background:" + l.cor}></span><b>${l.item}</b>${l.subitem && html`<span class="mut"> — ${l.subitem}</span>`}${l.tipo === "arquivo" ? html`<span class="tagm">arquivo</span>` : ""}</div>`)}
+    </${Sheet}></div>`}
     <div class="pmb">
       ${gerais.length > 0 && html`<div class="pmsec">Arquivos e links gerais</div>${arquivos(gerais)}`}
       ${itens.length === 0 && html`<div class="empty">O programa deste evento ainda está vazio.</div>`}
@@ -1495,6 +1637,7 @@ function PainelMidia({ ev, onClose }) {
             <div>
               <div class="pmtit">${i.titulo}${resp && html`<span class="pmr"> · ${resp}</span>`}${i.duracao_min ? html`<span class="pmd"> (${i.duracao_min} min)</span>` : ""}</div>
               ${real}
+              ${subsDe(a, i).map(x => html`<div class="pmsubi" key=${x.id}><span>${SUB[x.tipo_sub || "texto"][0]}</span><span>${x.titulo || html`<i style="opacity:.5">a definir</i>`}</span>${arquivos(a.anexos.filter(y => y.item_id === x.id))}</div>`)}
               ${i.obs && html`<div class="pmsub">${i.obs}</div>`}
               ${i.midia && html`<div class="pmcue" style="margin-top:8px"><b>🖥 MÍDIA / TELÃO</b>${i.midia}</div>`}
               ${arquivos(a.anexos.filter(x => x.item_id === i.id))}
@@ -1620,7 +1763,7 @@ function PrintView({ ev, onClose }) {
         return html`<${React.Fragment} key=${i.id}>${cab && html`<div class="ps">${i.secao}</div>`}
           <div class="prow"><div class="phh">${i.horario ? i.horario + "H" : ""}</div><div class="prc">
             <div class="pl1"><span class="ptit">${marca(i.titulo)}</span>${i.duracao_min ? html`<span class="pdur"> (${i.duracao_min}’)</span>` : ""}${resp && html`<span class="pdash"> – </span><span class="pn">${resp}</span>`}</div>
-            ${(i.obs || "").split("\n").filter(Boolean).map((l, k) => html`<div key=${k}>${marca(l)}</div>`)}
+            ${linhasDe(a, i).map((l, k) => html`<div key=${k}>${marca(l)}</div>`)}
             ${i.roteiro && c.mostrarFala !== false && html`<div class="prot">${i.roteiro.split("\n").filter(Boolean).map((l, k) => html`<p key=${k}>${l}</p>`)}</div>`}
           </div></div></${React.Fragment}>`;
       })}</div>
