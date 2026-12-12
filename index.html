@@ -1141,7 +1141,7 @@ async function exportarLouvorJA(a, ev, progresso) {
   const nomeZip = ("Liturgia_" + ev.titulo + "_" + p2(d0.getDate()) + "-" + p2(d0.getMonth() + 1) + "-" + d0.getFullYear() + "_llja.zip").replace(/[\\/:*?"<>|]/g, "_");
   const totalArq = blocos.reduce((t, b) => t + b.anexos.filter(x => x.tipo !== "link" || (D && ehYT(x.url))).length, 0); let feitos = 0;
   const falhas = []; let tituloAtual = "";
-  const solta = D ? D.aoProgressoVideo(x => progresso && progresso("Baixando vídeo " + feitos + " de " + totalArq + " do YouTube: " + Math.round(x.pct) + "%")) : null;
+  const solta = D ? D.aoProgressoVideo(x => progresso && progresso(x.juntando ? "Juntando áudio e vídeo " + feitos + " de " + totalArq + "…" : "Baixando vídeo " + feitos + " de " + totalArq + " do YouTube: " + Math.round(x.pct) + "%")) : null;
   try {
   for (const b of blocos) {
     const i = b.i; const resp = i ? (i.responsavel_id ? a.nome(i.responsavel_id) : i.responsavel_nome) : null;
