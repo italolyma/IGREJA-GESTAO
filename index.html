@@ -1014,18 +1014,22 @@ function AnexoLinha({ x }) {
   </div>`;
 }
 
+const ehLinkYouTube = u => /^(https?:\/\/)?([a-z]+\.)?(youtube\.com|youtu\.be)\//i.test(u || "") && !/\/(@|channel\/|c\/|user\/|playlist)/i.test(u);
+const IDIOMAS = { pt: "PT", original: "original", en: "EN", es: "ES" };
 function AnexoForm({ ev, itemId, onClose }) {
   const a = useApp();
   const [tipo, setTipo] = useState("link");
   const [titulo, setTitulo] = useState(""); const [url, setUrl] = useState("");
+  const [formato, setFormato] = useState("video"); const [idioma, setIdioma] = useState("pt");
   const [files, setFiles] = useState([]); const [busy, setBusy] = useState(false);
   const item = itemId && a.itens.find(i => i.id === itemId);
+  const yt = ehLinkYouTube(url.trim());
   async function enviar(e) {
     e.preventDefault(); setBusy(true);
     try {
       if (tipo === "link") {
         const u = normUrl(url.trim());
-        const { error } = await sb.from("anexos").insert({ evento_id: ev.id, item_id: itemId, tipo: "link", titulo: titulo.trim() || u.replace(/^https?:\/\//, "").slice(0, 60), url: u });
+        const { error } = await sb.from("anexos").insert({ evento_id: ev.id, item_id: itemId, tipo: "link", titulo: titulo.trim() || u.replace(/^https?:\/\//, "").slice(0, 60), url: u, ...(yt ? { formato, idioma } : {}) });
         if (error) throw error;
       } else {
         for (const file of files) {
@@ -1047,6 +1051,12 @@ function AnexoForm({ ev, itemId, onClose }) {
       ${tipo === "link" ? html`<label>Link (YouTube, Drive, Spotify…)</label><input required value=${url} onInput=${e => setUrl(e.target.value)} placeholder="https://" inputmode="url" />` :
         html`<label>Arquivos (até 50 MB cada — slides, PDF, áudio, vídeo, imagem)</label><input type="file" multiple required onChange=${e => setFiles([...e.target.files])} />
         ${files.length > 0 && html`<div class="mut" style="margin-top:4px">${files.length} arquivo(s) · ${kb(files.reduce((s, f) => s + f.size, 0))}</div>`}`}
+      ${tipo === "link" && yt && html`<label>No programa da mídia, baixar como</label>
+        <div class="seg" style="margin:0"><button type="button" class=${formato === "video" ? "on" : ""} onClick=${() => setFormato("video")}>🎬 Vídeo</button><button type="button" class=${formato === "audio" ? "on" : ""} onClick=${() => setFormato("audio")}>🎵 Só áudio</button></div>
+        <label>Idioma do áudio</label>
+        <select value=${idioma} onChange=${e => setIdioma(e.target.value)}>
+          <option value="pt">Português (se o vídeo tiver)</option><option value="original">Original do vídeo</option><option value="en">Inglês</option><option value="es">Espanhol</option></select>
+        <div class="mut" style="font-size:13px;margin-top:4px">Alguns vídeos do YouTube têm dublagem em vários idiomas. Se não houver o idioma escolhido, vem o áudio original.</div>`}
       ${(tipo === "link" || files.length <= 1) && html`<label>Nome (opcional)</label><input value=${titulo} onInput=${e => setTitulo(e.target.value)} placeholder=${tipo === "link" ? "Ex.: Playback do louvor" : "Ex.: Slides do sermão"} />`}
       <button class="btn" style="width:100%;margin-top:14px" disabled=${busy || (tipo === "arquivo" && files.length === 0)}>${busy ? "Enviando…" : "Enviar"}</button>
     </form>
@@ -1136,7 +1146,7 @@ async function exportarLouvorJA(a, ev, progresso) {
   const out = []; const gerais = a.anexos.filter(x => x.evento_id === ev.id && !x.item_id);
   const blocos = [...(gerais.length ? [{ titulo: "ARQUIVOS GERAIS", anexos: gerais }] : []), ...itens.map(i => ({ i, anexos: a.anexos.filter(x => x.item_id === i.id) }))];
   const D = window.iasdDispositivo && window.iasdDispositivo.baixarVideo ? window.iasdDispositivo : null; // programa da mídia (exe)
-  const ehYT = u => /^https?:\/\/([a-z]+\.)?(youtube\.com|youtu\.be)\//i.test(u || "") && !/\/(@|channel\/|c\/|user\/|playlist)/i.test(u);
+  const ehYT = ehLinkYouTube;
   const d0 = new Date(ev.inicio);
   const nomeZip = ("Liturgia_" + ev.titulo + "_" + p2(d0.getDate()) + "-" + p2(d0.getMonth() + 1) + "-" + d0.getFullYear() + "_llja.zip").replace(/[\\/:*?"<>|]/g, "_");
   const totalArq = blocos.reduce((t, b) => t + b.anexos.filter(x => x.tipo !== "link" || (D && ehYT(x.url))).length, 0); let feitos = 0;
@@ -1158,7 +1168,7 @@ async function exportarLouvorJA(a, ev, progresso) {
       if (x.tipo === "link") { // YouTube: o programa da mídia baixa para Documentos\Liturgia\<culto>
         progresso && progresso("Baixando vídeo " + feitos + " de " + totalArq + " do YouTube…");
         try {
-          const caminho = await D.baixarVideo({ url: x.url, arquivoLiturgia: nomeZip, nome: ((i ? (i.horario ? i.horario.replace(":", "h") + " " : "") + i.titulo : x.titulo) + (k ? " " + (k + 1) : "")) });
+          const caminho = await D.baixarVideo({ url: x.url, arquivoLiturgia: nomeZip, nome: ((i ? (i.horario ? i.horario.replace(":", "h") + " " : "") + i.titulo : x.titulo) + (k ? " " + (k + 1) : "")), formato: x.formato || "video", idioma: x.idioma || "pt" });
           out.push({ id: novoId(), tipo: "arquivo", item: tit, cor: i ? cor(i) : "#000000", subtipo: "arq", subitem: "Arquivo " + caminho, dir: caminho, dir_info: "E", url: x.url });
         } catch (err) { falhas.push((i ? i.titulo : x.titulo) + ": " + String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, "")); out.push(comoTexto([x])); }
         continue;
@@ -1201,7 +1211,7 @@ function PainelMidia({ ev, onClose }) {
     if (!window.open(data.signedUrl, "_blank")) location.href = data.signedUrl;
   }
   const arquivos = l => l.length > 0 && html`<div class="pmfiles">${l.map(x => x.tipo === "link" ?
-    html`<a key=${x.id} class="pmf lk" href=${x.url} target="_blank" rel="noopener">🔗 ${x.titulo}</a>` :
+    html`<a key=${x.id} class="pmf lk" href=${x.url} target="_blank" rel="noopener">${ehLinkYouTube(x.url) ? (x.formato === "audio" ? "🎵 " : "🎬 ") : "🔗 "}${x.titulo}${ehLinkYouTube(x.url) && (x.formato === "audio" || (x.idioma && x.idioma !== "pt")) ? html` <small class="mut">(${[x.formato === "audio" ? "só áudio" : "", x.idioma && x.idioma !== "pt" ? "áudio " + IDIOMAS[x.idioma] : ""].filter(Boolean).join(", ")})</small>` : ""}</a>` :
     html`<button key=${x.id} class="pmf" onClick=${() => baixar(x)}>⬇ ${x.titulo} ${x.tamanho ? "· " + kb(x.tamanho) : ""}</button>`)}</div>`;
   let sec = null;
   return html`<div class="pm">
