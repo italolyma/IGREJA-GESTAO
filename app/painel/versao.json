@@ -1,15 +1,15 @@
 {
-  "versao": "1.7.1",
+  "versao": "1.7.2",
   "minimoInstalador": "1.7.0",
-  "novidades": "Corrige o erro 'Database error granting user' ao entrar.",
+  "novidades": "Barra flutuante: mostra o que está acontecendo e o próximo, por cima das outras janelas (Ctrl+Shift+B).",
   "arquivos": [
     {
       "nome": "main.js",
-      "sha256": "26aad8c85045ba9b0df7fc8568a3a8733cf740d9c1e03ac302ce3bb7e99ea864"
+      "sha256": "537aa6f156fc451dd0a6a8779f1b1f535243b864cb24d45fc94922d7f45be4ce"
     },
     {
       "nome": "preload.js",
-      "sha256": "d83583d37e8b39f6fdf7741881404b8782750b189ae8cc4cb8a66ef6acf3096e"
+      "sha256": "fffed7fb3eba143ff5486ee949f81e266b773b54ca1d5fedae46efbe7a09b2a3"
     },
     {
       "nome": "offline.html",

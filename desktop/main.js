@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, Menu, ipcMain, safeStorage, Notification, dialog } = require("electron");
+const { app, BrowserWindow, shell, Menu, ipcMain, safeStorage, Notification, dialog, screen, globalShortcut } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
@@ -153,6 +153,34 @@ function prepararDownloads(ses) {
   });
 }
 
+// ===== Barra flutuante: janela pequena, sempre por cima, mostra o que está acontecendo e o próximo =====
+let barra = null;
+const arqBarra = () => path.join(app.getPath("userData"), "barra.json");
+function alternarBarra() {
+  if (barra && !barra.isDestroyed()) { barra.close(); return false; }
+  let pos = {}; try { pos = JSON.parse(fs.readFileSync(arqBarra(), "utf8")); } catch (e) {}
+  const area = screen.getPrimaryDisplay().workArea;
+  const w = Math.min(pos.w || 760, area.width);
+  const dentro = pos.x != null && screen.getAllDisplays().some(d => pos.x >= d.bounds.x && pos.x < d.bounds.x + d.bounds.width && pos.y >= d.bounds.y && pos.y < d.bounds.y + d.bounds.height);
+  barra = new BrowserWindow({
+    width: w, height: pos.h || 58, x: dentro ? pos.x : Math.round(area.x + (area.width - w) / 2), y: dentro ? pos.y : area.y + 8,
+    frame: false, transparent: true, resizable: true, minWidth: 380, minHeight: 46, maxHeight: 110,
+    alwaysOnTop: true, skipTaskbar: true, hasShadow: false, fullscreenable: false, maximizable: false, minimizable: false,
+    backgroundColor: "#00000000", title: "Barra da mídia",
+    webPreferences: { contextIsolation: true, sandbox: true, spellcheck: false, preload: path.join(DIR, "preload.js") }
+  });
+  barra.setAlwaysOnTop(true, "screen-saver");
+  barra.setVisibleOnAllWorkspaces(true);
+  barra.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: "deny" }; });
+  barra.loadURL(SITE + "#barra");
+  const salva = () => { if (!barra || barra.isDestroyed()) return; const b = barra.getBounds(); fs.writeFileSync(arqBarra(), JSON.stringify({ x: b.x, y: b.y, w: b.width, h: b.height })); };
+  barra.on("moved", salva); barra.on("resized", salva);
+  barra.on("closed", () => { barra = null; });
+  return true;
+}
+ipcMain.handle("barra:alternar", () => alternarBarra());
+ipcMain.handle("barra:fechar", () => { if (barra && !barra.isDestroyed()) barra.close(); });
+
 function criar() {
   require("electron").session.defaultSession.setUserAgent(app.userAgentFallback);
   win = new BrowserWindow({
@@ -167,6 +195,7 @@ function criar() {
     { label: "Início do sistema", accelerator: "F3", click: () => win.loadURL(SITE + "#inicio") },
     { label: "Atualizar", accelerator: "F5", click: () => win.webContents.reloadIgnoringCache() },
     { label: "Tela cheia", accelerator: "F11", click: () => win.setFullScreen(!win.isFullScreen()) },
+    { label: "Barra flutuante (liga/desliga) — Ctrl+Shift+B", click: () => alternarBarra() },
     { label: "Aumentar", accelerator: "CmdOrCtrl+=", click: () => win.webContents.setZoomLevel(win.webContents.getZoomLevel() + 0.5) },
     { label: "Diminuir", accelerator: "CmdOrCtrl+-", click: () => win.webContents.setZoomLevel(win.webContents.getZoomLevel() - 0.5) },
     { label: "Tamanho normal", accelerator: "CmdOrCtrl+0", click: () => win.webContents.setZoomLevel(0) },
@@ -186,8 +215,12 @@ function criar() {
     if (main && code !== -3) win.loadFile(path.join(DIR, "offline.html"));
   });
   win.webContents.once("did-finish-load", () => P.abriuBem());
+  win.on("closed", () => { if (barra && !barra.isDestroyed()) barra.destroy(); app.quit(); });
+  // atalho que funciona mesmo com outro programa em foco (ex.: Louvor JA)
+  try { globalShortcut.register("CommandOrControl+Shift+B", () => alternarBarra()); } catch (e) {}
   win.loadURL(INICIO);
 }
 app.setAppUserModelId("br.iasd.central.imperatriz.painel");
 app.whenReady().then(criar);
 app.on("window-all-closed", () => app.quit());
+app.on("will-quit", () => globalShortcut.unregisterAll());

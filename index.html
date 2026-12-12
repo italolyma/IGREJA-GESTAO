@@ -373,6 +373,18 @@ input,select,textarea{background:#fff;border-color:transparent}
 .relh{font-weight:700;color:var(--mut);font-size:11px;text-transform:uppercase;border-top:0}
 .relr .atr{color:#c0392b;font-weight:600}.relr .adi{color:#1f8f4e;font-weight:600}
 @media(max-width:600px){.relr{grid-template-columns:1fr 70px 70px;font-size:12px}.relr span:nth-child(4){grid-column:2/4;text-align:right}}
+html.modo-barra,html.modo-barra body{background:transparent!important;overflow:hidden;margin:0}
+html.modo-barra .toast{bottom:4px;font-size:12px;padding:4px 10px}
+.barra{-webkit-app-region:drag;user-select:none;position:fixed;inset:0;display:flex;align-items:center;gap:14px;padding:0 10px 0 16px;background:rgba(15,22,32,.92);color:#fff;border-radius:14px;font-family:Inter,system-ui,sans-serif;font-size:15px;overflow:hidden;box-sizing:border-box;border:1px solid rgba(255,255,255,.12)}
+.barra button{-webkit-app-region:no-drag}
+.bblk{display:flex;align-items:baseline;gap:6px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bblk b{overflow:hidden;text-overflow:ellipsis}
+.bnow{flex:1.4}.bnext{flex:1;opacity:.85;border-left:1px solid rgba(255,255,255,.18);padding-left:14px}
+.btag{font-size:10px;font-weight:800;letter-spacing:.08em;color:#ff5b4d;flex:none}.bt2{color:#9fb3c8}
+.bmut{color:#9fb3c8;font-weight:400}
+.btm{margin-left:8px;font-variant-numeric:tabular-nums;font-weight:800;font-size:20px;flex:none}.bover{color:#ff5b4d}
+.bgo{flex:none;width:34px;height:34px;border-radius:50%;border:0;background:#1f8f4e;color:#fff;font-size:14px;cursor:pointer}
+.bx{flex:none;width:26px;height:26px;border-radius:50%;border:0;background:rgba(255,255,255,.1);color:#cfd8e3;cursor:pointer;font-size:12px}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
@@ -524,6 +536,7 @@ function App() {
   }, []);
   if (session === undefined) return html`<div class="empty">Carregando…</div>`;
   if (recovery) return html`<${NovaSenha} onDone=${() => setRecovery(false)} />`;
+  if (!session && location.hash === "#barra") return html`<div class="barra"><span class="bmut">Entre no programa principal primeiro.</span><button class="bx" onClick=${() => window.iasdDispositivo && window.iasdDispositivo.fecharBarra && window.iasdDispositivo.fecharBarra()}>✕</button></div>`;
   if (!session) return window.iasdDispositivo && !pessoal ? html`<${Pareamento} onPessoal=${() => setPessoal(true)} />` : html`<${Auth} />`;
   return html`<${Main} uid=${session.user.id} />`;
 }
@@ -673,6 +686,7 @@ function Main({ uid }) {
   const ev = eventoAberto && ctx.eventos.find(e => e.id === eventoAberto);
   const proxEv = ctx.eventos.find(e => new Date(e.inicio) >= Date.now() - 4 * 36e5) || ctx.eventos[ctx.eventos.length - 1];
   const pEv = painelEv ? ctx.eventos.find(e => e.id === painelEv) : (tab === "painel" ? proxEv : null);
+  if (location.hash === "#barra") return html`<${Ctx.Provider} value=${ctx}><${BarraFlutuante} /><${Toast} msg=${toast} /></${Ctx.Provider}>`;
   return html`<${Ctx.Provider} value=${ctx}>
     <div class="top"><h1>IASD · Central de Imperatriz</h1></div>
     <main>
@@ -1351,6 +1365,34 @@ function RelatorioReal({ itens }) {
   </div>`;
 }
 
+// ===== barra flutuante (programa da mídia): sempre visível por cima das outras janelas =====
+function BarraFlutuante() {
+  const a = useApp();
+  const [agora, setAgora] = useState(new Date());
+  useEffect(() => { document.documentElement.classList.add("modo-barra"); const t = setInterval(() => setAgora(new Date()), 1000); const t2 = setInterval(() => a.load(), 60000); return () => { clearInterval(t); clearInterval(t2); }; }, [a.load]);
+  const vivo = a.itens.find(i => i.inicio_real && !i.fim_real);
+  const ev = vivo ? a.eventos.find(e => e.id === vivo.evento_id)
+    : a.eventos.find(e => new Date(e.fim || e.inicio).getTime() + 3 * 36e5 >= agora && a.itens.some(i => i.evento_id === e.id)) || a.eventos.find(e => new Date(e.inicio) >= agora - 3 * 36e5);
+  const itens = ev ? a.itens.filter(i => i.evento_id === ev.id) : [];
+  const prev = finais(itens);
+  const k = vivo ? itens.indexOf(vivo) : -1;
+  const prox = k >= 0 ? itens.slice(k + 1).find(i => !i.fim_real) : itens.find(i => !i.inicio_real);
+  const kp = prox ? itens.indexOf(prox) : -1;
+  const fechar = () => window.iasdDispositivo && window.iasdDispositivo.fecharBarra && window.iasdDispositivo.fecharBarra();
+  const decorrido = vivo ? (agora - new Date(vivo.inicio_real)) / 1000 : 0;
+  const passou = vivo && vivo.duracao_min && decorrido / 60 > vivo.duracao_min;
+  const resp = i => i.responsavel_id ? a.nome(i.responsavel_id) : i.responsavel_nome;
+  return html`<div class="barra">
+    ${vivo ? html`<div class="bblk bnow"><span class="btag">● AGORA</span><b>${vivo.titulo}</b>${resp(vivo) && html`<span class="bmut"> · ${resp(vivo)}</span>`}
+        <span class=${"btm" + (passou ? " bover" : "")}>${mmss(decorrido)}${vivo.duracao_min ? html`<span class="bmut">/${vivo.duracao_min}:00</span>` : ""}</span></div>`
+      : html`<div class="bblk"><span class="btag bt2">${ev ? (itens.some(i => i.inicio_real) ? "ENCERRADO" : "A SEGUIR") : "SEM EVENTO"}</span><b>${ev ? ev.titulo : "Nenhum evento próximo"}</b>${ev && html`<span class="bmut"> · ${fmtDia(ev.inicio).split(",")[0]} ${hhmm(ev.inicio)}</span>`}</div>`}
+    ${prox && html`<div class="bblk bnext"><span class="btag bt2">PRÓXIMO</span><b>${prox.titulo}</b>${prev[kp] && prev[kp].ini && html`<span class="bmut"> · ${prev[kp].ini}</span>`}</div>`}
+    ${podeMarcar(a) && prox && html`<button class="bgo" title=${(vivo ? "Próximo: " : "Começar: ") + prox.titulo} onClick=${() => marcar(a, prox, "iniciar")}>▶</button>`}
+    ${podeMarcar(a) && vivo && !prox && html`<button class="bgo" title="Encerrar" onClick=${() => marcar(a, vivo, "terminar")}>■</button>`}
+    <button class="bx" title="Fechar barra (Ctrl+Shift+B)" onClick=${fechar}>✕</button>
+  </div>`;
+}
+
 function PainelMidia({ ev, onClose }) {
   const a = useApp();
   const [agora, setAgora] = useState(new Date());
@@ -1385,6 +1427,7 @@ function PainelMidia({ ev, onClose }) {
     <div class="pmh">
       <h2>${ev.titulo} <span style="font-weight:400;color:#7b7a75;font-size:15px;font-family:Inter,sans-serif">· ${fmtDia(ev.inicio)}</span></h2>
       <div class="pmclock">${hm}</div>
+      ${window.iasdDispositivo && window.iasdDispositivo.alternarBarra && html`<button class="pmf fx" title="Barra que fica por cima das outras janelas (Ctrl+Shift+B)" onClick=${() => window.iasdDispositivo.alternarBarra()}>▭ Barra flutuante</button>`}
       ${window.iasdDispositivo && window.iasdDispositivo.atualizarPrograma && html`<button class="pmf fx" title="Procura e instala a versão nova do programa" onClick=${() => window.iasdDispositivo.atualizarPrograma()}>⟳ Atualizar programa</button>`}
       <button class="pmf" disabled=${!!exp} title="Gera um arquivo para abrir no Louvor JA em Importar Avulsa" onClick=${async () => {
         try { setExp("Preparando…"); const r = await exportarLouvorJA(a, ev, setExp); if (r.falhas.length) a.notify("Não consegui baixar: " + r.falhas.join(" · "), true); else a.notify(r.n + " itens prontos para o Louvor JA"); }

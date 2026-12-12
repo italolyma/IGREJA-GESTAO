@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld("iasdDispositivo", {
   nomePC: () => ipcRenderer.invoke("disp:nome"),
   versaoPrograma: () => ipcRenderer.invoke("app:versao"),
   atualizarPrograma: () => ipcRenderer.invoke("app:atualizar"),
+  alternarBarra: () => ipcRenderer.invoke("barra:alternar"),
+  fecharBarra: () => ipcRenderer.invoke("barra:fechar"),
   // baixa um vídeo do YouTube para Documentos\Liturgia\<culto>\ e devolve o caminho
   baixarVideo: dados => ipcRenderer.invoke("yt:baixar", dados),
   aoProgressoVideo: cb => { const f = (e, d) => cb(d); ipcRenderer.on("yt:progresso", f); return () => ipcRenderer.removeListener("yt:progresso", f); }
