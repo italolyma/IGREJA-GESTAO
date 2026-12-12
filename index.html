@@ -498,12 +498,18 @@ let _catJA = null;
 async function catalogoJA() {
   if (_catJA) return _catJA;
   try { const c = JSON.parse(localStorage.getItem("catJA2") || "null"); if (c && Date.now() - c.t < 7 * 864e5) return (_catJA = c.l); } catch (e) {}
-  const base = "https://api.louvorja.com.br/json_db/";
-  const [hin, mus] = await Promise.all([fetch(base + "pt_hymnal").then(r => r.json()), fetch(base + "pt_musics").then(r => r.json())]);
-  const l = [
-    ...hin.map(h => ({ id: h.id_music, t: "hasd", n: h.track, nome: h.name, album: "Hinário Adventista", letra: semAcento(h.lyric) })),
-    ...mus.filter(m => !hin.some(h => h.id_music === m.id_music)).map(m => ({ id: m.id_music, t: "div", nome: m.name, album: (m.albums_names || "").split(/[;,]/)[0].trim(), letra: semAcento(m.lyric) }))
-  ];
+  // 1º: cópia do catálogo guardada no próprio site (não depende do Louvor JA); 2º: API pública deles
+  let l = null;
+  try { const c = await (await fetch("app/catalogo-louvorja.json", { cache: "no-cache" })).json(); if (c && c.l && c.l.length) l = c.l; } catch (e) {}
+  if (!l) {
+    const base = "https://api.louvorja.com.br/json_db/";
+    const [hin, mus] = await Promise.all([fetch(base + "pt_hymnal").then(r => r.json()), fetch(base + "pt_musics").then(r => r.json())]);
+    const ids = new Set(hin.map(h => h.id_music));
+    l = [
+      ...hin.map(h => ({ id: h.id_music, t: "hasd", n: h.track, nome: h.name, album: "Hinário Adventista", letra: semAcento(h.lyric) })),
+      ...mus.filter(m => !ids.has(m.id_music)).map(m => ({ id: m.id_music, t: "div", nome: m.name, album: (m.albums_names || "").split(/[;,]/)[0].trim(), letra: semAcento(m.lyric) }))
+    ];
+  }
   try { localStorage.setItem("catJA2", JSON.stringify({ t: Date.now(), l })); } catch (e) { try { localStorage.removeItem("catJA"); } catch (e2) {} }
   return (_catJA = l);
 }
@@ -549,13 +555,16 @@ function finais(lista) {
 // depois de mudar horário/duração: os itens seguintes que estavam "na sequência" acompanham;
 // itens com horário fixo diferente (ex.: 10:00 Culto Divino) não são mexidos
 async function cascata(antes, depois) {
-  const A = finais(antes); const lista = depois.map(i => ({ ...i })); const mudou = [];
+  // compara item a item (pelo id): se o horário dele era exatamente o fim do item anterior, ele acompanha a mudança
+  const fimAnterior = lista => { const f = finais(lista), m = {}; lista.forEach((it, k) => { m[it.id] = k ? f[k - 1].fim : ""; }); return m; };
+  const A = fimAnterior(antes.filter(x => x.id !== "novo"));
+  const lista = depois.map(i => ({ ...i })); const mudou = [];
   for (let j = 1; j < lista.length; j++) {
-    const it = lista[j]; if (!it.horario) continue;
-    const D = finais(lista);
-    if (A[j - 1].fim && it.horario === A[j - 1].fim && D[j - 1].fim && D[j - 1].fim !== it.horario) { it.horario = D[j - 1].fim; mudou.push(it); }
+    const it = lista[j]; if (!it.horario || it.id === "novo") continue;
+    const D = finais(lista)[j - 1].fim;
+    if (A[it.id] && it.horario === A[it.id] && D && D !== it.horario) { it.horario = D; mudou.push(it); }
   }
-  await Promise.all(mudou.filter(i => i.id !== "novo").map(i => sb.from("programa_itens").update({ horario: i.horario }).eq("id", i.id)));
+  await Promise.all(mudou.map(i => sb.from("programa_itens").update({ horario: i.horario }).eq("id", i.id)));
   return mudou.length;
 }
 function CampoSugestao({ value, onInput, opcoes, ...props }) {
