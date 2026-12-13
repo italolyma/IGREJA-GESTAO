@@ -1320,18 +1320,6 @@ function CopiarPrograma({ ev, onClose }) {
   </${Sheet}>`;
 }
 
-function EdSecao({ nome, evento, onMudou }) {
-  const a = useApp();
-  const [v, setV] = useState(nome);
-  async function salvar(para) {
-    const { error } = await sb.from("programa_itens").update({ secao: para || null }).eq("evento_id", evento).eq("secao", nome).is("pai_id", null);
-    if (error) return a.notify(error.message, true);
-    a.notify(para ? "Seção renomeada" : "Seção excluída"); onMudou(nome, para); await a.load();
-  }
-  return html`<div class="edsl"><input value=${v} onInput=${e => setV(e.target.value)} onKeyDown=${e => { if (e.key === "Enter") { e.preventDefault(); v.trim() && v.trim() !== nome && salvar(v.trim()); } }} />
-    <button type="button" class="btn sm" disabled=${!v.trim() || v.trim() === nome} onClick=${() => salvar(v.trim())}>Salvar</button>
-    <button type="button" class="ib" title="Excluir seção" onClick=${() => salvar("")}>✕</button></div>`;
-}
 
 function ItemForm({ item: item0, onClose }) {
   let item = item0;
@@ -1371,7 +1359,6 @@ function ItemForm({ item: item0, onClose }) {
     await a.load(); onClose();
   }
   async function excluir() { if (confirm("Remover este item do programa?") && await a.run(sb.from("programa_itens").delete().eq("id", item.id), "Item removido")) onClose(); }
-  const [edSec, setEdSec] = useState(false);
   const temMais = !!(f.obs || f.midia || f.roteiro);
   return html`<${Sheet} title=${novo ? "Nova parte do programa" : "Editar parte"} onClose=${onClose}>
     <form class="card ifm" onSubmit=${salvar}>
@@ -1388,9 +1375,8 @@ function ItemForm({ item: item0, onClose }) {
         ${externo ? html`<${CampoSugestao} value=${f.responsavel_nome} onInput=${set("responsavel_nome")} placeholder="Pr. Marcos, Novo Canto…" opcoes=${nomesUsados} />` :
           html`<select value=${f.responsavel_id} onChange=${set("responsavel_id")}><option value="">— escolha —</option>${a.profiles.map(p => html`<option value=${p.id}>${p.nome}</option>`)}</select>`}
         <button type="button" class="lnk" onClick=${() => setExterno(!externo)}>${externo ? "Escolher um membro do app" : "Digitar um nome"}</button>
-        <label>Seção ${secoes.length > 0 && html`<button type="button" class="lnk inl" onClick=${() => setEdSec(!edSec)}>${edSec ? "concluir" : "editar seções"}</button>`}</label>
-        ${edSec ? html`<div class="edsec">${secoes.map(x => html`<${EdSecao} key=${x} nome=${x} evento=${item.evento_id} onMudou=${(de, para) => f.secao === de && setF({ ...f, secao: para || "" })} />`)}
-          <div class="dica">Renomear muda o título em todas as partes dessa seção. Excluir só tira o título; as partes continuam.</div></div>` : html`<${CampoSugestao} value=${f.secao} onInput=${set("secao")} placeholder="Digite ou escolha — ex.: 10:00 CULTO DIVINO (pode deixar em branco)" opcoes=${secoes} />`}`}
+        <label>Seção <span class="opc">(opcional)</span></label>
+        <${CampoSugestao} value=${f.secao} onInput=${set("secao")} placeholder="Ex.: 10:00 CULTO DIVINO" opcoes=${secoes} />`}
       <details class="mais" open=${temMais}>
         <summary>Mais opções</summary>
         <label>Observação <span class="opc">· sai no programa</span></label>
