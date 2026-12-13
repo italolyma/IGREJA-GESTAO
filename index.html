@@ -1169,16 +1169,16 @@ function Programa({ ev }) {
                 ${a.isLider && html`<button onClick=${() => setNovoSub(i.id)}>🎵 Adicionar música / vídeo</button>`}
                 <button onClick=${() => setAnexarEm(i.id)}>📎 Arquivo ou link</button>
                 ${a.isLider && html`<hr /><button onClick=${() => mover(i, -1)}>↑ Subir</button><button onClick=${() => mover(i, 1)}>↓ Descer</button>
-                  <button onClick=${() => setEditItem({ evento_id: ev.id, titulo: "", depoisDe: i.id, ordem: i.ordem + 1, secao: i.secao || "", horario: prevP[n].fim })}>＋ Inserir parte abaixo</button>
+                  <button onClick=${() => setEditItem({ evento_id: ev.id, titulo: "", depoisDe: i.id, ordem: i.ordem + 1, secao: "", horario: prevP[n].fim })}>＋ Inserir parte abaixo</button>
                   <button onClick=${() => a.run(sb.from("programa_itens").update({ fora_liturgia: !i.fora_liturgia }).eq("id", i.id))}>${i.fora_liturgia ? "✓ Incluir na liturgia (Louvor JA)" : "⊘ Não levar para a liturgia"}</button>
                   <hr /><button class="del" onClick=${() => confirm("Remover \"" + i.titulo + "\" e tudo dentro dela?") && a.run(sb.from("programa_itens").delete().eq("id", i.id), "Parte removida")}>🗑 Remover</button>`}
               </div>`}</div>`}
           </div>
         </div>
-        ${a.isLider && html`<button class="ins" title="Inserir uma parte aqui" onClick=${() => setEditItem({ evento_id: ev.id, titulo: "", depoisDe: i.id, ordem: i.ordem + 1, secao: i.secao || "", horario: prevP[n].fim })}><span>+ inserir aqui</span></button>`}</${React.Fragment}>`;
+        ${a.isLider && html`<button class="ins" title="Inserir uma parte aqui" onClick=${() => setEditItem({ evento_id: ev.id, titulo: "", depoisDe: i.id, ordem: i.ordem + 1, secao: "", horario: prevP[n].fim })}><span>+ inserir aqui</span></button>`}</${React.Fragment}>`;
       })}
       ${a.isLider && itens.length > 0 && html`<div class="row" style="margin-top:12px;gap:8px">
-        <button class="btn sm" onClick=${() => setEditItem({ evento_id: ev.id, titulo: "", ordem: (ult?.ordem || 0) + 1, secao: ult?.secao || "", horario: (finais(itens)[itens.length - 1] || {}).fim || "" })}>+ Parte</button>
+        <button class="btn sm" onClick=${() => setEditItem({ evento_id: ev.id, titulo: "", ordem: (ult?.ordem || 0) + 1, secao: "", horario: (finais(itens)[itens.length - 1] || {}).fim || "" })}>+ Parte</button>
         <button class="btn lt sm" onClick=${() => setSalvarM(true)}>Salvar como modelo</button></div>`}
     </div>`}
     <${RelatorioReal} itens=${itens} />
