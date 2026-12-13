@@ -1643,6 +1643,7 @@ async function exportarLouvorJA(a, ev, progresso, simular) {
   } finally { solta && solta(); }
   if (simular) return out;
   const nomeDia = ev.titulo;
+  zip.folder("arquivos"); // o Louvor JA espera a pasta "arquivos" no pacote, mesmo vazia
   zip.file("liturgia.json", JSON.stringify({ schema: 1, exportedAt: new Date().toISOString(), name: nomeDia, color: "#00004F", items: out }, null, 2));
   progresso && progresso("Montando o pacote…");
   const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" });
