@@ -1719,14 +1719,6 @@ function BarraFlutuante() {
 }
 
 function PainelMidia({ ev, onClose }) {
-  const [comAlt, setComAlt] = useState(false); // Alt mostra/esconde as opções escondidas (como os menus do Windows)
-  useEffect(() => {
-    let outra = false;
-    const desce = e => { if (e.key !== "Alt") outra = true; else { outra = false; e.preventDefault(); } };
-    const sobe = e => { if (e.key === "Alt") { e.preventDefault(); if (!outra) setComAlt(v => !v); } };
-    addEventListener("keydown", desce); addEventListener("keyup", sobe);
-    return () => { removeEventListener("keydown", desce); removeEventListener("keyup", sobe); };
-  }, []);
   const a = useApp();
   const [agora, setAgora] = useState(new Date());
   const [exp, setExp] = useState(null);
@@ -1762,7 +1754,6 @@ function PainelMidia({ ev, onClose }) {
       <h2>${ev.titulo} <span style="font-weight:400;color:#7b7a75;font-size:15px;font-family:Inter,sans-serif">· ${fmtDia(ev.inicio)}</span></h2>
       <div class="pmclock">${hm}</div>
       ${window.iasdDispositivo && window.iasdDispositivo.alternarBarra && html`<button class="pmf fx" title="Barra que fica por cima das outras janelas (Ctrl+Shift+B)" onClick=${() => window.iasdDispositivo.alternarBarra()}>▭ Barra flutuante</button>`}
-      ${comAlt && window.iasdDispositivo && window.iasdDispositivo.atualizarPrograma && html`<button class="pmf fx" title="Procura e instala a versão nova do programa (Alt esconde)" onClick=${() => window.iasdDispositivo.atualizarPrograma()}>⟳ Atualizar programa</button>`}
       <button class="pmf fx" title="Mostra as linhas que vão para o Louvor JA" onClick=${async () => setPrevia(await exportarLouvorJA(a, ev, null, true))}>👁 Prévia da liturgia</button>
       <button class="pmf" disabled=${!!exp} title="Gera um arquivo para abrir no Louvor JA em Importar Avulsa" onClick=${async () => {
         try { setExp("Preparando…"); const r = await exportarLouvorJA(a, ev, setExp); if (r.falhas.length) a.notify("Não consegui baixar: " + r.falhas.join(" · "), true); else a.notify(r.n + " itens prontos para o Louvor JA"); }
