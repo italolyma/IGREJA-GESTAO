@@ -442,6 +442,8 @@ html.modo-barra .toast{bottom:4px;font-size:12px;padding:4px 10px}
 .chips button.on{background:var(--azul);color:#fff;border-color:var(--azul)}
 .ifm .chips+input{margin-top:8px}
 .unid input{padding-right:44px;-moz-appearance:textfield}.unid input::-webkit-inner-spin-button,.unid input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.lnk.inl{padding:0;margin-left:8px;font-weight:400;font-size:12px}
+.edsl{display:flex;gap:6px;align-items:center;margin-bottom:6px}.edsl input{flex:1}.edsl .btn{flex:none}
 .chips.mini{margin-top:6px;gap:4px}.chips.mini button{padding:3px 9px;font-size:12px}
 details.mais{margin-top:16px;border-top:1px solid var(--borda);padding-top:10px}
 details.mais summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--azul);list-style:none}
@@ -1318,6 +1320,19 @@ function CopiarPrograma({ ev, onClose }) {
   </${Sheet}>`;
 }
 
+function EdSecao({ nome, evento, onMudou }) {
+  const a = useApp();
+  const [v, setV] = useState(nome);
+  async function salvar(para) {
+    const { error } = await sb.from("programa_itens").update({ secao: para || null }).eq("evento_id", evento).eq("secao", nome).is("pai_id", null);
+    if (error) return a.notify(error.message, true);
+    a.notify(para ? "Seção renomeada" : "Seção excluída"); onMudou(nome, para); await a.load();
+  }
+  return html`<div class="edsl"><input value=${v} onInput=${e => setV(e.target.value)} onKeyDown=${e => { if (e.key === "Enter") { e.preventDefault(); v.trim() && v.trim() !== nome && salvar(v.trim()); } }} />
+    <button type="button" class="btn sm" disabled=${!v.trim() || v.trim() === nome} onClick=${() => salvar(v.trim())}>Salvar</button>
+    <button type="button" class="ib" title="Excluir seção" onClick=${() => salvar("")}>✕</button></div>`;
+}
+
 function ItemForm({ item: item0, onClose }) {
   let item = item0;
   const a = useApp();
@@ -1357,39 +1372,41 @@ function ItemForm({ item: item0, onClose }) {
   }
   async function excluir() { if (confirm("Remover este item do programa?") && await a.run(sb.from("programa_itens").delete().eq("id", item.id), "Item removido")) onClose(); }
   const [outraSec, setOutraSec] = useState(false);
+  const [edSec, setEdSec] = useState(false);
   const temMais = !!(f.obs || f.midia || f.roteiro);
   return html`<${Sheet} title=${novo ? "Nova parte do programa" : "Editar parte"} onClose=${onClose}>
     <form class="card ifm" onSubmit=${salvar}>
-      <label>O que acontece nesta parte?</label>
-      <${CampoSugestao} required disabled=${so} value=${f.titulo} onInput=${set("titulo")} placeholder="Ex.: Oração, Mensagem musical, Sermão" autoFocus=${novo}
+      <label>Parte</label>
+      <${CampoSugestao} required disabled=${so} value=${f.titulo} onInput=${set("titulo")} placeholder="Oração, Mensagem musical, Sermão…" autoFocus=${novo}
         opcoes=${PROGRAMA_PADRAO.concat(["Oferta", "Dízimos e ofertas", "Avisos", "Momento das crianças", "Momento infantil", "Santa Ceia", "Batismo"])} />
       <div class="ifm2">
-        <div><label>Começa às</label><input type="time" disabled=${so} value=${f.horario} onInput=${set("horario")} />
+        <div><label>Horário</label><input type="time" disabled=${so} value=${f.horario} onInput=${set("horario")} />
           ${novo && item.horario && f.horario === item.horario && html`<div class="dica">calculado pela parte anterior</div>`}</div>
         <div><label>Duração</label><div class="unid"><input type="number" min="0" value=${f.duracao_min} onInput=${set("duracao_min")} placeholder="0" /><span>min</span></div>
           <div class="chips mini">${[1, 2, 3, 5, 10].map(m => html`<button type="button" key=${m} class=${+f.duracao_min === m ? "on" : ""} onClick=${() => setF({ ...f, duracao_min: m })}>${m}</button>`)}</div></div>
       </div>
-      ${!so && html`<label>Quem faz? <span class="opc">(opcional)</span></label>
-        ${externo ? html`<${CampoSugestao} value=${f.responsavel_nome} onInput=${set("responsavel_nome")} placeholder="Nome de quem vai fazer — ex.: Pr. Marcos, Novo Canto" opcoes=${nomesUsados} />` :
+      ${!so && html`<label>Responsável</label>
+        ${externo ? html`<${CampoSugestao} value=${f.responsavel_nome} onInput=${set("responsavel_nome")} placeholder="Pr. Marcos, Novo Canto…" opcoes=${nomesUsados} />` :
           html`<select value=${f.responsavel_id} onChange=${set("responsavel_id")}><option value="">— escolha —</option>${a.profiles.map(p => html`<option value=${p.id}>${p.nome}</option>`)}</select>`}
-        <button type="button" class="lnk" onClick=${() => setExterno(!externo)}>${externo ? "ou escolher alguém que usa o app (recebe aviso e confirma)" : "ou digitar um nome"}</button>
-        <label>Seção do programa <span class="opc">(título que agrupa as partes)</span></label>
-        <div class="chips">
+        <button type="button" class="lnk" onClick=${() => setExterno(!externo)}>${externo ? "Escolher um membro do app" : "Digitar um nome"}</button>
+        <label>Seção ${secoes.length > 0 && html`<button type="button" class="lnk inl" onClick=${() => setEdSec(!edSec)}>${edSec ? "concluir" : "editar seções"}</button>`}</label>
+        ${edSec ? html`<div class="edsec">${secoes.map(x => html`<${EdSecao} key=${x} nome=${x} evento=${item.evento_id} onMudou=${(de, para) => f.secao === de && setF({ ...f, secao: para || "" })} />`)}
+          <div class="dica">Renomear muda o título em todas as partes dessa seção. Excluir só tira o título; as partes continuam.</div></div>` : html`<div class="chips">
           <button type="button" class=${!f.secao ? "on" : ""} onClick=${() => { setF({ ...f, secao: "" }); setOutraSec(false); }}>Nenhuma</button>
           ${secoes.map(x => html`<button type="button" key=${x} class=${f.secao === x ? "on" : ""} onClick=${() => { setF({ ...f, secao: x }); setOutraSec(false); }}>${x}</button>`)}
           <button type="button" class=${outraSec ? "on" : ""} onClick=${() => { setOutraSec(true); setF({ ...f, secao: "" }); }}>+ Nova seção</button>
-        </div>
+        </div>`}
         ${outraSec && html`<input autoFocus value=${f.secao} onInput=${set("secao")} placeholder="Ex.: 11:00 BATISMO" />`}`}
       <details class="mais" open=${temMais}>
-        <summary>Mais opções <span class="opc">— observação, telão, texto de fala</span></summary>
-        <label>Observação <span class="opc">(aparece embaixo da parte no programa)</span></label>
+        <summary>Mais opções</summary>
+        <label>Observação <span class="opc">· sai no programa</span></label>
         <textarea value=${f.obs} onInput=${set("obs")} placeholder="Ex.: Colocar o tempo de 47 minutos" />
-        ${!so && html`<label>Orientação para a mídia <span class="opc">(só aparece no Painel da mídia)</span></label>
+        ${!so && html`<label>Orientação para a mídia <span class="opc">· só no Painel</span></label>
           <textarea value=${f.midia} onInput=${set("midia")} placeholder="Ex.: Letra do hino 19 · depois slide do tema" />`}
-        <label>Texto de fala <span class="opc">(sai no PDF, ex.: boas-vindas)</span></label>
+        <label>Texto de fala <span class="opc">· sai no PDF</span></label>
         <textarea style="min-height:110px" value=${f.roteiro} onInput=${set("roteiro")} />
       </details>
-      <div class="dica" style="margin-top:10px">🎵 Hinos, músicas e vídeos você coloca depois, direto na lista: ⋯ → Adicionar música / vídeo.</div>
+      <div class="dica" style="margin-top:10px">Hinos e vídeos: depois, na lista, pelo ⋯</div>
       <button class="btn" style="width:100%;margin-top:14px;padding:13px">${novo ? "Adicionar parte" : "Salvar"}</button>
       ${!novo && a.isLider && html`<button type="button" class="lnk del" style="display:block;margin:12px auto 0" onClick=${excluir}>Remover esta parte</button>`}
     </form>
