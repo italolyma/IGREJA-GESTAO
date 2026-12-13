@@ -335,7 +335,9 @@ input,select,textarea{background:#fff;border-color:transparent}
 @media print,screen and (min-width:900px){
 .pg{width:210mm;height:296mm;max-width:none;padding:var(--pm,14mm)!important;overflow:hidden;display:flex;flex-direction:column}
 .pin{zoom:var(--pz,1);flex:1;display:flex;flex-direction:column}
-.pin>.pcols{margin-bottom:20px}.pg.pe .pin>.pbx{margin-top:auto}}
+.pin>.pcols{margin-bottom:20px}.pg.pe .pin>.pbx{margin-top:auto}
+.pin>.pcols{column-fill:auto;flex:1 1 0;min-height:0;overflow:hidden}
+.ps{break-after:avoid}}
 @media print{.pg{margin:0!important;box-shadow:none}}
 @media screen and (min-width:900px){.pv{background:#d5d8de}.pg{margin:24px auto 40px;background:#fff;box-shadow:0 3px 18px rgba(0,0,0,.22)}}
 @media screen and (min-width:1100px){.pv:has(.sheet-bg) .pg{margin-left:max(24px,calc((100vw - 380px - 210mm) / 2))}}
@@ -427,6 +429,43 @@ html.modo-barra .toast{bottom:4px;font-size:12px;padding:4px 10px}
 .ljc{width:6px;align-self:stretch;border-radius:3px;flex:none;border:1px solid rgba(0,0,0,.1)}
 .tagja{font-size:10px;font-weight:800;color:#fff;background:#1f6fb2;border-radius:5px;padding:1px 5px;letter-spacing:.04em}
 .sugl b{color:var(--azul)}
+.ifm label{display:block;margin:14px 0 6px;font-weight:600;font-size:14px;color:var(--txt)}
+.ifm label:first-child{margin-top:0}
+.ifm .opc{font-weight:400;color:var(--mut);font-size:12px}
+.ifm2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.unid{position:relative}.unid span{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--mut);font-size:13px;pointer-events:none}
+.dica{font-size:12px;color:var(--mut);margin-top:4px}
+.lnk{border:0;background:none;color:var(--azul);font-size:13px;padding:6px 0 0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.lnk.del{color:#c0392b}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border:1px solid var(--borda);background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;color:var(--txt)}
+.chips button.on{background:var(--azul);color:#fff;border-color:var(--azul)}
+.ifm .chips+input{margin-top:8px}
+.unid input{padding-right:44px;-moz-appearance:textfield}.unid input::-webkit-inner-spin-button,.unid input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.chips.mini{margin-top:6px;gap:4px}.chips.mini button{padding:3px 9px;font-size:12px}
+details.mais{margin-top:16px;border-top:1px solid var(--borda);padding-top:10px}
+details.mais summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--azul);list-style:none}
+details.mais summary::before{content:"▸ ";}details.mais[open] summary::before{content:"▾ ";}
+details.mais summary::-webkit-details-marker{display:none}
+
+/* estilo clássico: igual ao modelo do Word — letra compacta, cada linha sublinhada, seções em destaque, equipe no rodapé */
+.pg.est-classico{font-size:12px;line-height:1.3;letter-spacing:.2px}
+.est-classico .pt{font-family:Georgia,"Times New Roman",serif;font-size:34px;font-weight:700;letter-spacing:1.5px}
+.est-classico .pd{font-family:Georgia,serif;font-size:14px;text-decoration:underline;text-underline-offset:3px;margin-top:2px}
+.est-classico .pc{font-size:11.5px;margin-top:16px}
+.est-classico .pgh{margin-bottom:18px}
+.est-classico .pgh img{width:50%!important;max-height:58mm;border-radius:2px}
+.est-classico .pcols{column-gap:22px}
+.est-classico .ps{font-family:Georgia,serif;font-weight:700;font-size:13.5px;letter-spacing:1.5px;color:#1a1a1a;margin:16px 0 6px;padding-bottom:3px}
+.est-classico .ps:first-child{margin-top:0}
+.est-classico .prow{padding:0;gap:6px}
+.est-classico .phh{width:44px;font-size:11.5px;padding-top:3px;color:#333}
+.est-classico .prc{border-bottom:0;padding-bottom:0;line-height:1.3}
+.est-classico .pli{border-bottom:1px solid var(--pl);padding:3px 0 2px}
+.est-classico .pn{padding:0 3px;border-radius:2px}
+.est-classico .prot{border-bottom:1px solid var(--pl);padding:3px 0 4px;margin:0}
+.est-classico .pbx{gap:22px;margin-top:14px}
+.est-classico .pb{font-size:12px;line-height:1.65;border-width:2px;border-radius:12px 4px 12px 4px;padding:10px 14px}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
@@ -471,7 +510,7 @@ const marca = t => { const m = t.match(RED); return m ? html`<span class="pred">
 // ===== subitens: músicas, vídeos, slides dentro de uma parte do programa =====
 const SUB = { hino: ["🎵", "HINO"], musica: ["🎶", "MÚSICA"], video: ["🎬", "VÍDEO"], slide: ["🖼", "SLIDE"], texto: ["📝", ""] };
 const subsDe = (a, i) => (a.subs || []).filter(s => s.pai_id === i.id).sort((x, y) => x.ordem - y.ordem);
-const linhaSub = s => s.tipo_sub && s.tipo_sub !== "texto" ? SUB[s.tipo_sub][1] + " – " + (s.titulo || "") : (s.titulo || "");
+const linhaSub = s => s.tipo_sub && s.tipo_sub !== "texto" ? (SUB[s.tipo_sub] || SUB.texto)[1] + " – " + (s.titulo || "") : (s.titulo || "");
 const linhasDe = (a, i) => [...subsDe(a, i).filter(s => s.titulo && !s.so_midia).map(linhaSub), ...(i.obs || "").split("\n").map(l => l.trim()).filter(Boolean)];
 function tipoPorTexto(t, padrao) {
   if (/^v[ií]deo/i.test(t)) return "video"; if (/^slide/i.test(t)) return "slide"; if (/^hino|\bHA\s*\d|h\.a\./i.test(t)) return "hino";
@@ -1164,7 +1203,7 @@ function SubItem({ x, ev, onAnexar }) {
   const subir = async () => { const k = irmaos.indexOf(x); if (k < 1) return; const o = irmaos[k - 1];
     await Promise.all([sb.from("programa_itens").update({ ordem: k }).eq("id", x.id), sb.from("programa_itens").update({ ordem: k + 1 }).eq("id", o.id)]); a.load(); };
   return html`<div class=${"sub" + (x.so_midia ? " somidia" : "")}>
-    <button class="subi" title=${a.isLider ? "Trocar tipo (hino, música, vídeo, slide, texto)" : ""} onClick=${() => a.isLider && salvar({ tipo_sub: ordem[(ordem.indexOf(x.tipo_sub || "texto") + 1) % ordem.length] })}>${SUB[x.tipo_sub || "texto"][0]}</button>
+    <button class="subi" title=${a.isLider ? "Trocar tipo (hino, música, vídeo, slide, texto)" : ""} onClick=${() => a.isLider && salvar({ tipo_sub: ordem[(ordem.indexOf(x.tipo_sub || "texto") + 1) % ordem.length] })}>${(SUB[x.tipo_sub] || SUB.texto)[0]}</button>
     ${ed ? (x.tipo_sub === "hino" || x.tipo_sub === "musica"
         ? html`<${BuscaJA} class="subin" autoFocus value=${t} onInput=${e => setT(e.target.value)}
             onEscolhe=${m => { setEd(false); setT(tituloJA(m)); salvar({ titulo: tituloJA(m), tipo_sub: m.t === "hasd" ? "hino" : "musica", ja_id: m.id, ja_tipo: m.t, ja_desc: descJA(m) }); }}
@@ -1172,7 +1211,7 @@ function SubItem({ x, ev, onAnexar }) {
             onKeyDown=${e => { if (e.key === "Enter") e.target.blur(); if (e.key === "Escape") { setT(x.titulo || ""); setEd(false); } }} />`
         : html`<input class="subin" autoFocus value=${t} onInput=${e => setT(e.target.value)} onBlur=${() => { setEd(false); if (t !== x.titulo) salvar({ titulo: t, tipo_sub: tipoPorTexto(t, x.tipo_sub) }); }}
           onKeyDown=${e => { if (e.key === "Enter") e.target.blur(); if (e.key === "Escape") { setT(x.titulo || ""); setEd(false); } }} />`)
-      : html`<span class="subt" onClick=${() => a.isLider && setEd(true)}>${x.titulo ? limpaPrefixo(x.titulo) : html`<i class="mut">${SUB[x.tipo_sub || "texto"][1].toLowerCase() || "item"} a definir — toque para escrever</i>`}</span>`}
+      : html`<span class="subt" onClick=${() => a.isLider && setEd(true)}>${x.titulo ? limpaPrefixo(x.titulo) : html`<i class="mut">${(SUB[x.tipo_sub] || SUB.texto)[1].toLowerCase() || "item"} a definir — toque para escrever</i>`}</span>`}
     ${x.ja_id && html`<span class="tagja" title=${"Ligado ao Louvor JA: " + (x.ja_desc || "")}>JA</span>`}
     ${x.so_midia && html`<span class="tagm" title="Não aparece no PDF nem no WhatsApp">só mídia</span>`}
     ${anx.map(y => html`<${AnexoLinha} key=${y.id} x=${y} />`)}
@@ -1285,10 +1324,9 @@ function ItemForm({ item: item0, onClose }) {
   const novo = !item.id;
   const [f, setF] = useState({ titulo: item.titulo || "", responsavel_id: item.responsavel_id || "", responsavel_nome: item.responsavel_nome || "", duracao_min: item.duracao_min || "", obs: item.obs || "", secao: item.secao || "", horario: item.horario || "", roteiro: item.roteiro || "", midia: item.midia || "" });
   const [externo, setExterno] = useState(!item.responsavel_id);
-  const [maisTexto, setMaisTexto] = useState(!!item.roteiro);
   const set = k => e => setF({ ...f, [k]: e.target.value });
   const so = !a.isLider; // responsável: só sub-itens, texto e duração
-  const secoes = [...new Set(a.itens.filter(i => i.evento_id === item.evento_id && i.secao).map(i => i.secao).concat(SECOES_PADRAO))];
+  const secoes = [...new Set(a.itens.filter(i => i.evento_id === item.evento_id && i.secao).map(i => i.secao))].concat(a.itens.some(i => i.evento_id === item.evento_id && i.secao) ? [] : SECOES_PADRAO);
   const nomesUsados = [...new Set(a.itens.map(i => i.responsavel_nome).filter(Boolean))];
   async function salvar(e) {
     e.preventDefault();
@@ -1318,23 +1356,42 @@ function ItemForm({ item: item0, onClose }) {
     await a.load(); onClose();
   }
   async function excluir() { if (confirm("Remover este item do programa?") && await a.run(sb.from("programa_itens").delete().eq("id", item.id), "Item removido")) onClose(); }
-  return html`<${Sheet} title=${novo ? "Novo item" : "Editar item"} onClose=${onClose}>
-    <form class="card" onSubmit=${salvar}>
-      <div class="grid2" style="grid-template-columns:110px 1fr"><div><label>Horário</label><input type="time" disabled=${so} value=${f.horario} onInput=${set("horario")} /></div>
-      <div><label>Parte do programa</label><${CampoSugestao} required disabled=${so} value=${f.titulo} onInput=${set("titulo")} placeholder="Ex.: Sermão, Hino – ..., Vídeo – ..." opcoes=${PROGRAMA_PADRAO.concat(["Oferta", "Dízimos e ofertas", "Avisos", "Momento das crianças", "Santa Ceia", "Batismo"])} /></div></div>
-      ${!so && html`<label>Responsável</label>
-        <div class="seg" style="margin-bottom:6px"><button type="button" class=${externo ? "on" : ""} onClick=${() => setExterno(true)}>Digitar nome</button><button type="button" class=${!externo ? "on" : ""} onClick=${() => setExterno(false)}>Membro do app</button></div>
-        ${externo ? html`<${CampoSugestao} value=${f.responsavel_nome} onInput=${set("responsavel_nome")} placeholder="Ex.: Pr. Marcos, Novo Canto, Equipe" opcoes=${nomesUsados} />` :
-          html`<select value=${f.responsavel_id} onChange=${set("responsavel_id")}><option value="">— ninguém ainda —</option>${a.profiles.map(p => html`<option value=${p.id}>${p.nome}</option>`)}</select>`}`}
-      <div class="grid2" style="grid-template-columns:110px 1fr"><div><label>Duração (min)</label><input type="number" min="0" value=${f.duracao_min} onInput=${set("duracao_min")} /></div>
-      ${!so && html`<div><label>Bloco (opcional)</label><${CampoSugestao} value=${f.secao} onInput=${set("secao")} placeholder="Ex.: 10:00 CULTO DIVINO" opcoes=${secoes} /></div>`}</div>
-      <label>Observação (aparece embaixo da parte)</label><textarea value=${f.obs} onInput=${set("obs")} placeholder="Ex.: Colocar o tempo de 47 minutos" />
-      <div class="mut" style="font-size:12px;margin-top:-4px">Músicas, hinos e vídeos agora são adicionados na lista, pelo ⋯ → Adicionar música / vídeo.</div>
-      ${!so && html`<label>🖥 Roteiro da mídia (o que vai no telão)</label><textarea value=${f.midia} onInput=${set("midia")} placeholder=${"Ex.: Letra do hino 19 · depois slide do tema"} />`}
-      ${maisTexto ? html`<label>Texto de fala (sai no PDF abaixo do item)</label><textarea style="min-height:140px" value=${f.roteiro} onInput=${set("roteiro")} />` :
-        html`<button type="button" class="btn sec sm" style="margin-top:10px" onClick=${() => setMaisTexto(true)}>+ Texto de fala (ex.: boas-vindas)</button>`}
-      <button class="btn" style="width:100%;margin-top:14px">Salvar</button>
-      ${!novo && a.isLider && html`<button type="button" class="btn err" style="width:100%;margin-top:8px" onClick=${excluir}>Remover item</button>`}
+  const [outraSec, setOutraSec] = useState(false);
+  const temMais = !!(f.obs || f.midia || f.roteiro);
+  return html`<${Sheet} title=${novo ? "Nova parte do programa" : "Editar parte"} onClose=${onClose}>
+    <form class="card ifm" onSubmit=${salvar}>
+      <label>O que acontece nesta parte?</label>
+      <${CampoSugestao} required disabled=${so} value=${f.titulo} onInput=${set("titulo")} placeholder="Ex.: Oração, Mensagem musical, Sermão" autoFocus=${novo}
+        opcoes=${PROGRAMA_PADRAO.concat(["Oferta", "Dízimos e ofertas", "Avisos", "Momento das crianças", "Momento infantil", "Santa Ceia", "Batismo"])} />
+      <div class="ifm2">
+        <div><label>Começa às</label><input type="time" disabled=${so} value=${f.horario} onInput=${set("horario")} />
+          ${novo && item.horario && f.horario === item.horario && html`<div class="dica">calculado pela parte anterior</div>`}</div>
+        <div><label>Duração</label><div class="unid"><input type="number" min="0" value=${f.duracao_min} onInput=${set("duracao_min")} placeholder="0" /><span>min</span></div>
+          <div class="chips mini">${[1, 2, 3, 5, 10].map(m => html`<button type="button" key=${m} class=${+f.duracao_min === m ? "on" : ""} onClick=${() => setF({ ...f, duracao_min: m })}>${m}</button>`)}</div></div>
+      </div>
+      ${!so && html`<label>Quem faz? <span class="opc">(opcional)</span></label>
+        ${externo ? html`<${CampoSugestao} value=${f.responsavel_nome} onInput=${set("responsavel_nome")} placeholder="Nome de quem vai fazer — ex.: Pr. Marcos, Novo Canto" opcoes=${nomesUsados} />` :
+          html`<select value=${f.responsavel_id} onChange=${set("responsavel_id")}><option value="">— escolha —</option>${a.profiles.map(p => html`<option value=${p.id}>${p.nome}</option>`)}</select>`}
+        <button type="button" class="lnk" onClick=${() => setExterno(!externo)}>${externo ? "ou escolher alguém que usa o app (recebe aviso e confirma)" : "ou digitar um nome"}</button>
+        <label>Seção do programa <span class="opc">(título que agrupa as partes)</span></label>
+        <div class="chips">
+          <button type="button" class=${!f.secao ? "on" : ""} onClick=${() => { setF({ ...f, secao: "" }); setOutraSec(false); }}>Nenhuma</button>
+          ${secoes.map(x => html`<button type="button" key=${x} class=${f.secao === x ? "on" : ""} onClick=${() => { setF({ ...f, secao: x }); setOutraSec(false); }}>${x}</button>`)}
+          <button type="button" class=${outraSec ? "on" : ""} onClick=${() => { setOutraSec(true); setF({ ...f, secao: "" }); }}>+ Nova seção</button>
+        </div>
+        ${outraSec && html`<input autoFocus value=${f.secao} onInput=${set("secao")} placeholder="Ex.: 11:00 BATISMO" />`}`}
+      <details class="mais" open=${temMais}>
+        <summary>Mais opções <span class="opc">— observação, telão, texto de fala</span></summary>
+        <label>Observação <span class="opc">(aparece embaixo da parte no programa)</span></label>
+        <textarea value=${f.obs} onInput=${set("obs")} placeholder="Ex.: Colocar o tempo de 47 minutos" />
+        ${!so && html`<label>Orientação para a mídia <span class="opc">(só aparece no Painel da mídia)</span></label>
+          <textarea value=${f.midia} onInput=${set("midia")} placeholder="Ex.: Letra do hino 19 · depois slide do tema" />`}
+        <label>Texto de fala <span class="opc">(sai no PDF, ex.: boas-vindas)</span></label>
+        <textarea style="min-height:110px" value=${f.roteiro} onInput=${set("roteiro")} />
+      </details>
+      <div class="dica" style="margin-top:10px">🎵 Hinos, músicas e vídeos você coloca depois, direto na lista: ⋯ → Adicionar música / vídeo.</div>
+      <button class="btn" style="width:100%;margin-top:14px;padding:13px">${novo ? "Adicionar parte" : "Salvar"}</button>
+      ${!novo && a.isLider && html`<button type="button" class="lnk del" style="display:block;margin:12px auto 0" onClick=${excluir}>Remover esta parte</button>`}
     </form>
   </${Sheet}>`;
 }
@@ -1716,7 +1773,7 @@ function PainelMidia({ ev, onClose }) {
             <div>
               <div class="pmtit">${i.titulo}${resp && html`<span class="pmr"> · ${resp}</span>`}${i.duracao_min ? html`<span class="pmd"> (${i.duracao_min} min)</span>` : ""}</div>
               ${real}
-              ${subsDe(a, i).map(x => html`<div class="pmsubi" key=${x.id}><span>${SUB[x.tipo_sub || "texto"][0]}</span><span>${x.titulo || html`<i style="opacity:.5">a definir</i>`}</span>${arquivos(a.anexos.filter(y => y.item_id === x.id))}</div>`)}
+              ${subsDe(a, i).map(x => html`<div class="pmsubi" key=${x.id}><span>${(SUB[x.tipo_sub] || SUB.texto)[0]}</span><span>${x.titulo || html`<i style="opacity:.5">a definir</i>`}</span>${arquivos(a.anexos.filter(y => y.item_id === x.id))}</div>`)}
               ${i.obs && html`<div class="pmsub">${i.obs}</div>`}
               ${i.midia && html`<div class="pmcue" style="margin-top:8px"><b>🖥 MÍDIA / TELÃO</b>${i.midia}</div>`}
               ${arquivos(a.anexos.filter(x => x.item_id === i.id))}
@@ -1787,6 +1844,7 @@ function AparenciaForm({ onClose, onDraft }) {
   </${Sheet}>`;
 }
 
+const ZOOM_MAX = { classico: 1.18, faixa: 1.15, tempo: 1.2, agenda: 1.15 };
 function PrintView({ ev, onClose }) {
   const a = useApp();
   const itens = a.itens.filter(i => i.evento_id === ev.id);
@@ -1806,18 +1864,20 @@ function PrintView({ ev, onClose }) {
     // Zoom do miolo: automático (ocupa a área útil da folha A4, numa página só) ou o tamanho escolhido.
     const W = 210 - 2 * margem, ALVO = (296 - 2 * margem) * 96 / 25.4;
     const medir = () => {
-      const pg = document.querySelector(".pv .pg"), pin = pg && pg.querySelector(".pin"); if (!pin) return;
-      const ini = document.createElement("div"), fim = document.createElement("div");
-      pin.before(ini); pin.after(fim); pin.style.flex = "none";
-      const alt = z => { pin.style.zoom = z; pin.style.width = (W / z) + "mm"; return fim.getBoundingClientRect().top - ini.getBoundingClientRect().bottom; };
+      // Folha A4 fixa: o programa desce a 1ª coluna até o fim e só então passa para a 2ª (como no Word).
+      // Procura o maior tamanho de texto em que tudo cabe nas duas colunas sem sobrar para uma 3ª.
+      const pg = document.querySelector(".pv .pg"), pin = pg && pg.querySelector(".pin"), col = pin && pin.querySelector(".pcols"); if (!col) return;
+      if (innerWidth < 900 && !matchMedia("print").matches) { pin.removeAttribute("style"); return; }
+      const cabe = z => { pin.style.zoom = z; pin.style.width = (W / z) + "mm"; pin.style.height = (ALVO / z) + "px"; pin.style.flex = "none";
+        return col.scrollWidth <= col.clientWidth + 2 && col.clientHeight > 40 && pin.scrollHeight <= pin.clientHeight + 2; };
       let z = tam / 100;
       if (auto) {
-        let lo = 0.5, hi = 1.8;
-        if (alt(hi) <= ALVO * 0.98) lo = hi;
-        else for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; if (alt(m) <= ALVO * 0.98) lo = m; else hi = m; }
-        z = lo; setPassou(false);
-      } else setPassou(alt(z) > ALVO);
-      ini.remove(); fim.remove(); pin.style.zoom = ""; pin.style.width = ""; pin.style.flex = "";
+        const ZMAX = ZOOM_MAX[est] || 1.3;
+        let lo = 0.4, hi = ZMAX;
+        if (cabe(hi)) lo = hi;
+        else for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; if (cabe(m)) lo = m; else hi = m; }
+        z = lo; cabe(z); setPassou(false);
+      } else setPassou(!cabe(z));
       pg.style.setProperty("--pz", z.toFixed(3));
     };
     medir();
@@ -1841,8 +1901,8 @@ function PrintView({ ev, onClose }) {
         const resp = i.responsavel_id ? a.nome(i.responsavel_id) : i.responsavel_nome;
         return html`<${React.Fragment} key=${i.id}>${cab && html`<div class="ps">${i.secao}</div>`}
           <div class="prow"><div class="phh">${i.horario ? i.horario + "H" : ""}</div><div class="prc">
-            <div class="pl1"><span class="ptit">${marca(i.titulo)}</span>${i.duracao_min ? html`<span class="pdur"> (${i.duracao_min}’)</span>` : ""}${resp && html`<span class="pdash"> – </span><span class="pn">${resp}</span>`}</div>
-            ${linhasDe(a, i).map((l, k) => html`<div key=${k}>${marca(l)}</div>`)}
+            <div class="pl1 pli"><span class="ptit">${marca(i.titulo)}</span>${i.duracao_min ? html`<span class="pdur"> (${i.duracao_min}’)</span>` : ""}${resp && html`<span class="pdash"> – </span><span class="pn">${resp}</span>`}</div>
+            ${linhasDe(a, i).map((l, k) => html`<div class="pli" key=${k}>${marca(l)}</div>`)}
             ${i.roteiro && c.mostrarFala !== false && html`<div class="prot">${i.roteiro.split("\n").filter(Boolean).map((l, k) => html`<p key=${k}>${l}</p>`)}</div>`}
           </div></div></${React.Fragment}>`;
       })}</div>
