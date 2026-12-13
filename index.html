@@ -1349,6 +1349,11 @@ function ItemForm({ item: item0, onClose }) {
     const p = novo ? sb.from("programa_itens").insert({ ...dados, evento_id: item.evento_id, ordem: item.ordem }) : sb.from("programa_itens").update(dados).eq("id", item.id);
     const { error } = await p;
     if (error) return a.notify(error.message, true);
+    if (!novo && !so && item.secao && item.secao !== dados.secao) { // a seção vale para esta parte e as seguintes: renomeia o bloco todo
+      const lista = a.itens.filter(i => i.evento_id === item.evento_id), k = lista.findIndex(i => i.id === item.id), seg = [];
+      for (let j = k + 1; j < lista.length; j++) { if (lista[j].secao === item.secao) seg.push(lista[j].id); else if (lista[j].secao) break; }
+      if (seg.length) await sb.from("programa_itens").update({ secao: dados.secao }).in("id", seg);
+    }
     if (!so) { // horários seguintes acompanham a mudança
       const lista = a.itens.filter(i => i.evento_id === item.evento_id);
       let antes, depois;
@@ -1378,7 +1383,8 @@ function ItemForm({ item: item0, onClose }) {
           html`<select value=${f.responsavel_id} onChange=${set("responsavel_id")}><option value="">— escolha —</option>${a.profiles.map(p => html`<option value=${p.id}>${p.nome}</option>`)}</select>`}
         <button type="button" class="lnk" onClick=${() => setExterno(!externo)}>${externo ? "Escolher um membro do app" : "Digitar um nome"}</button>
         <label>Seção <span class="opc">(opcional)</span></label>
-        <${CampoSugestao} value=${f.secao} onInput=${set("secao")} placeholder="Ex.: 10:00 CULTO DIVINO" opcoes=${secoes} />`}
+        <${CampoSugestao} value=${f.secao} onInput=${set("secao")} placeholder="Ex.: 10:00 CULTO DIVINO" opcoes=${secoes} />
+        <div class="dica">Vale para esta parte e as seguintes, até a próxima seção. Não precisa repetir em cada parte.</div>`}
       <details class="mais" open=${temMais}>
         <summary>Mais opções</summary>
         <label>Observação <span class="opc">· sai no programa</span></label>
