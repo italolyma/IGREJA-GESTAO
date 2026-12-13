@@ -767,7 +767,7 @@ function Dispositivos() {
   const [f, setF] = useState({ codigo: "", nome: "" });
   const [busy, setBusy] = useState(false);
   const carregar = useCallback(async () => {
-    const { data } = await sb.from("dispositivos").select("id,nome,nome_pc,status,pareado_em,ultimo_acesso").neq("status", "pendente").order("pareado_em", { ascending: false });
+    const { data } = await sb.from("dispositivos").select("id,nome,nome_pc,status,pareado_em,ultimo_acesso").eq("status", "ativo").order("pareado_em", { ascending: false });
     setLista(data || []);
   }, []);
   useEffect(() => { carregar(); }, [carregar]);
