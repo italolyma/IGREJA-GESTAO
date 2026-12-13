@@ -63,6 +63,7 @@ textarea{min-height:70px;resize:vertical}
 .ib{border:0;background:none;cursor:pointer;color:var(--mut);font-size:15px;padding:2px 5px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;background:#1c2430;color:#fff;padding:10px 16px;border-radius:10px;z-index:50;font-size:14px;max-width:90%}
 .toast.err{background:var(--err)}
+.toast{display:flex;align-items:center;gap:14px}.tdesf{background:none;border:1px solid rgba(255,255,255,.5);color:#ffd36b;font-weight:700;border-radius:8px;padding:5px 12px;cursor:pointer;font-size:14px}
 .empty{text-align:center;color:var(--mut);padding:26px 10px}
 .auth{max-width:380px;margin:8vh auto;padding:0 16px}
 .auth .logo{font-size:42px;text-align:center}
@@ -482,7 +483,7 @@ const SUPABASE_KEY = "sb_publishable_jJpFWEB2chN4q2X3U-ysUQ_rDJ-MpWr";
 const NOME_IGREJA = "Igreja Adventista do Sétimo Dia";
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-const { useState, useEffect, useMemo, useCallback, createContext, useContext } = React;
+const { useState, useEffect, useMemo, useCallback, useRef, createContext, useContext } = React;
 const cssObj = s => Object.fromEntries(s.split(";").filter(x => x.includes(":")).map(x => { const i = x.indexOf(":"); return [x.slice(0, i).trim().replace(/-([a-z])/g, (_, c) => c.toUpperCase()), x.slice(i + 1).trim()]; }));
 const h = (t, p, ...c) => {
   if (p) { p = { ...p }; if (typeof p.style === "string") p.style = cssObj(p.style); if ("class" in p) { p.className = p.class; delete p.class; } }
@@ -634,7 +635,7 @@ function Sheet({ title, onClose, children }) {
 }
 const Chip = ({ k, map }) => html`<span class=${"chip " + k}>${(map || {})[k] || k}</span>`;
 
-function Toast({ msg }) { return msg ? html`<div class=${"toast " + (msg.err ? "err" : "")}>${msg.t}</div>` : null; }
+function Toast({ msg }) { return msg ? html`<div class=${"toast " + (msg.err ? "err" : "")}>${msg.t}${msg.acao && html`<button class="tdesf" onClick=${msg.acao.fn}>${msg.acao.rot}</button>`}</div>` : null; }
 
 /* ---------- autenticação ---------- */
 function Auth() {
@@ -806,7 +807,8 @@ function Main({ uid }) {
   const [printEv, setPrintEv] = useState(null);
   const [painelEv, setPainelEv] = useState(null);
 
-  const notify = useCallback((t, err) => { setToast({ t, err }); setTimeout(() => setToast(null), 3200); }, []);
+  const tmToast = useRef(null);
+  const notify = useCallback((t, err, acao) => { setToast({ t, err, acao }); clearTimeout(tmToast.current); tmToast.current = setTimeout(() => setToast(null), acao ? 10000 : 3200); }, []);
   const load = useCallback(async () => {
     const desde = new Date(Date.now() - 60 * 864e5).toISOString();
     const q = await Promise.all([
@@ -1654,7 +1656,17 @@ function difPrevisto(previsto, real) { // previsto "HH:MM", real ISO → minutos
 const fmtDif = n => n == null ? "" : n === 0 ? "no horário" : (n > 0 ? "+" : "−") + Math.abs(n) + " min";
 const mmss = s => { s = Math.max(0, Math.floor(s)); return (s >= 3600 ? Math.floor(s / 3600) + ":" + String(Math.floor(s / 60) % 60).padStart(2, "0") : Math.floor(s / 60)) + ":" + String(s % 60).padStart(2, "0"); };
 const podeMarcar = a => a.isLider || (a.me && a.me.papel === "dispositivo");
-async function marcar(a, i, acao) { const { error } = await sb.rpc("marcar_item", { p_id: i.id, p_acao: acao }); if (error) a.notify(error.message, true); else a.load(); }
+async function marcar(a, i, acao) {
+  // parte já concluída: não recomeça com um toque só (evita apagar o horário real sem querer)
+  if (acao === "iniciar" && i.fim_real) return a.notify("Essa parte já foi concluída. Para recomeçar, toque em ↺ primeiro.");
+  const { error } = await sb.rpc("marcar_item", { p_id: i.id, p_acao: acao });
+  if (error) return a.notify(error.message, true);
+  await a.load();
+  const nome = (i.titulo || "").slice(0, 40);
+  if (acao === "iniciar") a.notify("▶ " + nome + " começou", false, { rot: "Desfazer", fn: () => marcar(a, i, "desfazer") });
+  else if (acao === "terminar") a.notify("■ " + nome + " terminou", false, { rot: "Desfazer", fn: () => marcar(a, i, i.inicio_real ? "reabrir" : "desfazer") });
+  else if (acao === "desfazer" || acao === "reabrir") a.notify("Marcação desfeita");
+}
 function RelatorioReal({ itens }) {
   const prev = finais(itens);
   const com = itens.filter(i => i.inicio_real);
