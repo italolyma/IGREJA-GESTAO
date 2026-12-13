@@ -1556,7 +1556,7 @@ async function exportarLouvorJA(a, ev, progresso, simular) {
   const D = window.iasdDispositivo && window.iasdDispositivo.baixarVideo ? window.iasdDispositivo : null; // programa da mídia (exe)
   const ehYT = ehLinkYouTube;
   const d0 = new Date(ev.inicio);
-  const nomeZip = ("Liturgia_" + ev.titulo + "_" + p2(d0.getDate()) + "-" + p2(d0.getMonth() + 1) + "-" + d0.getFullYear() + "_llja.zip").replace(/[\\/:*?"<>|]/g, "_");
+  const nomeZip = ("Liturgia_" + ev.titulo + "_" + p2(d0.getDate()) + "-" + p2(d0.getMonth() + 1) + "-" + d0.getFullYear() + ".llja").replace(/[\\/:*?"<>|]/g, "_");
   const ehMidia = x => x.tipo !== "link" || (D && ehYT(x.url));
   let cat = []; try { cat = await catalogoJA(); } catch (e) { /* sem internet para o catálogo: hinos vão como texto */ }
   const totalArq = blocos.reduce((t, b) => t + b.anexos.filter(ehMidia).length + (b.i ? subsDe(a, b.i).reduce((u, sb2) => u + a.anexos.filter(x => x.item_id === sb2.id && ehMidia(x)).length, 0) : 0), 0); let feitos = 0;
@@ -1646,7 +1646,7 @@ async function exportarLouvorJA(a, ev, progresso, simular) {
   zip.folder("arquivos"); // o Louvor JA espera a pasta "arquivos" no pacote, mesmo vazia
   zip.file("liturgia.json", JSON.stringify({ schema: 1, exportedAt: new Date().toISOString(), name: nomeDia, color: "#00004F", items: out }, null, 2));
   progresso && progresso("Montando o pacote…");
-  const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" });
+  const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE", mimeType: "application/octet-stream" });
   const url = URL.createObjectURL(blob); const el = document.createElement("a");
   el.href = url; el.download = nomeZip;
   document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);

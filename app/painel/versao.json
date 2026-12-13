@@ -1,11 +1,11 @@
 {
-  "versao": "1.7.2",
+  "versao": "1.7.3",
   "minimoInstalador": "1.7.0",
-  "novidades": "Barra flutuante: mostra o que está acontecendo e o próximo, por cima das outras janelas (Ctrl+Shift+B).",
+  "novidades": "A liturgia do Louvor JA agora sai como arquivo .llja (formato próprio do Louvor JA).",
   "arquivos": [
     {
       "nome": "main.js",
-      "sha256": "537aa6f156fc451dd0a6a8779f1b1f535243b864cb24d45fc94922d7f45be4ce"
+      "sha256": "7ad8c60deea490f68e8f88bbc5eaabc0924c52a1eda46acc2375876fde6c0986"
     },
     {
       "nome": "preload.js",
