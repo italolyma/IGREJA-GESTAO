@@ -1,15 +1,15 @@
 {
-  "versao": "1.7.3",
+  "versao": "1.7.4",
   "minimoInstalador": "1.7.0",
-  "novidades": "A liturgia do Louvor JA agora sai como arquivo .llja (formato próprio do Louvor JA).",
+  "novidades": "Volume igual em todos os vídeos: o programa ajusta o som de cada vídeo baixado para o volume de um vídeo de referência (ex.: Provai e Vede). Painel → 🔊 Volume.",
   "arquivos": [
     {
       "nome": "main.js",
-      "sha256": "7ad8c60deea490f68e8f88bbc5eaabc0924c52a1eda46acc2375876fde6c0986"
+      "sha256": "6808b7181b5698a64c9e705cf49a1935992ea25b0d8d08155fa2bb883055b00b"
     },
     {
       "nome": "preload.js",
-      "sha256": "fffed7fb3eba143ff5486ee949f81e266b773b54ca1d5fedae46efbe7a09b2a3"
+      "sha256": "b40094887ea043e67ad0fcecfb7b909f30f0ccd3088a21e4bc3c97aa451909d2"
     },
     {
       "nome": "offline.html",

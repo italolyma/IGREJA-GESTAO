@@ -1755,7 +1755,7 @@ async function exportarLouvorJA(a, ev, progresso, simular) {
   let cat = []; try { cat = await catalogoJA(); } catch (e) { /* sem internet para o catálogo: hinos vão como texto */ }
   const totalArq = blocos.reduce((t, b) => t + b.anexos.filter(ehMidia).length + (b.i ? subsDe(a, b.i).reduce((u, sb2) => u + a.anexos.filter(x => x.item_id === sb2.id && ehMidia(x)).length, 0) : 0), 0); let feitos = 0;
   const falhas = []; let tituloAtual = "";
-  const solta = D ? D.aoProgressoVideo(x => progresso && progresso(x.juntando ? "Juntando áudio e vídeo " + feitos + " de " + totalArq + "…" : "Baixando vídeo " + feitos + " de " + totalArq + " do YouTube: " + Math.round(x.pct) + "%")) : null;
+  const solta = D ? D.aoProgressoVideo(x => progresso && progresso(x.volume ? "Igualando o volume do vídeo " + feitos + " de " + totalArq + "…" : x.juntando ? "Juntando áudio e vídeo " + feitos + " de " + totalArq + "…" : "Baixando vídeo " + feitos + " de " + totalArq + " do YouTube: " + Math.round(x.pct) + "%")) : null;
   try {
   const ehVideoArq = x => x.tipo === "link" ? (x.formato || "video") === "video" : /\.(mp4|mov|mkv|webm|avi|wmv|m4v)$/i.test(x.titulo || x.storage_path || "");
   const ehAudioArq = x => x.tipo === "link" ? x.formato === "audio" : /\.(mp3|m4a|wav|aac|ogg|wma|flac|mpeg)$/i.test(x.titulo || x.storage_path || "");
@@ -1912,11 +1912,42 @@ function BarraFlutuante() {
   </div>`;
 }
 
+// ===== volume igual nos vídeos (programa do PC) =====
+function VolumeVideos({ onClose }) {
+  const a = useApp(); const V = window.iasdDispositivo.volume;
+  const [cfg, setCfg] = useState(null); const [busy, setBusy] = useState(""); const [res, setRes] = useState(null);
+  useEffect(() => { V.config().then(setCfg); const solta = V.aoProgresso(p => setBusy(`Ajustando ${p.n} de ${p.total}: ${p.arquivo}…`)); return solta; }, []);
+  const erro = e => a.notify(String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ""), true);
+  async function referencia() { setBusy("Medindo o volume do vídeo de referência…"); try { const c = await V.escolherReferencia(); if (c) { setCfg(c); a.notify("Volume de referência: " + c.alvo + " LUFS"); } } catch (e) { erro(e); } setBusy(""); }
+  async function ajustar() { setRes(null); setBusy("Escolha os arquivos…"); try { const r = await V.ajustarArquivos(); setRes(r); } catch (e) { erro(e); } setBusy(""); }
+  if (!cfg) return null;
+  return html`<${Sheet} title="Volume dos vídeos" onClose=${onClose}>
+    <div class="mut" style="margin-bottom:10px">Cada vídeo do YouTube vem com um volume diferente. Com isto ligado, o programa deixa todos com o mesmo volume percebido — igual ao vídeo de referência (ex.: o Provai e Vede). Só o som é refeito; a imagem fica igual.</div>
+    <div class="card">
+      <label class="row" style="gap:8px;align-items:center;margin:0"><input type="checkbox" style="width:auto" checked=${cfg.ativo} onChange=${async e => setCfg(await V.ativar(e.target.checked))} /> <b>Igualar o volume ao baixar do YouTube</b></label>
+      <div style="margin-top:10px">Volume alvo: <b>${cfg.alvo} LUFS</b> ${cfg.referencia ? html`<span class="mut">— medido de "${cfg.referencia}"</span>` : html`<span class="mut">— padrão (ainda sem vídeo de referência)</span>`}</div>
+      <button class="btn" style="width:100%;margin-top:10px" disabled=${!!busy} onClick=${referencia}>🎯 Usar um vídeo como referência…</button>
+      <div class="dica" style="margin-top:6px">Escolha no PC o vídeo que já toca no volume certo na igreja (o Provai e Vede). O programa mede e passa a usar esse volume em todos.</div>
+      <details style="margin-top:8px"><summary class="mut" style="cursor:pointer">ajustar o número à mão</summary>
+        <div class="row" style="gap:6px;margin-top:6px;align-items:center"><input type="number" step="0.5" min="-30" max="-8" value=${cfg.alvo} id="alvoLufs" style="max-width:110px" /> LUFS
+          <button class="btn sm sec" onClick=${async () => { try { setCfg(await V.definirAlvo(document.getElementById("alvoLufs").value)); } catch (e) { erro(e); } }}>Salvar</button></div>
+        <div class="mut" style="font-size:12px;margin-top:4px">Mais perto de zero = mais alto. −14 é o padrão do YouTube; −16 a −18 fica mais baixo.</div></details>
+    </div>
+    <div class="card"><b>Vídeos que já estão no PC</b>
+      <div class="mut" style="margin:4px 0 8px">Ajusta o volume de arquivos que você já tem (mp4, mov, m4a). O original fica guardado na subpasta "_originais".</div>
+      <button class="btn sec" style="width:100%" disabled=${!!busy} onClick=${ajustar}>Escolher arquivos para ajustar…</button>
+      ${res && html`<div style="margin-top:8px;font-size:13px">${res.length === 0 ? "Nenhum arquivo escolhido." : res.map(r => html`<div key=${r.arquivo}>${r.erro ? "⚠ " + r.arquivo + ": " + r.erro : (r.mudou ? "✓ " : "· ") + r.arquivo + (r.mudou ? " — ajustado" : " — já estava no volume certo")}</div>`)}</div>`}
+    </div>
+    ${busy && html`<div style="font-weight:600;margin-top:6px">${busy}</div>`}
+  </${Sheet}>`;
+}
+
 function PainelMidia({ ev, onClose }) {
   const a = useApp();
   const [agora, setAgora] = useState(new Date());
   const [exp, setExp] = useState(null);
   const [previa, setPrevia] = useState(null);
+  const [volAberto, setVolAberto] = useState(false);
   useEffect(() => { const t1 = setInterval(() => setAgora(new Date()), 1000); const t2 = setInterval(() => a.load(), 60000); return () => { clearInterval(t1); clearInterval(t2); }; }, [a.load]);
   const itens = a.itens.filter(i => i.evento_id === ev.id);
   const gerais = a.anexos.filter(x => x.evento_id === ev.id && !x.item_id);
@@ -1947,6 +1978,7 @@ function PainelMidia({ ev, onClose }) {
     <div class="pmh">
       <h2>${ev.titulo} <span style="font-weight:400;color:#7b7a75;font-size:15px;font-family:Inter,sans-serif">· ${fmtDia(ev.inicio)}</span></h2>
       <div class="pmclock">${hm}</div>
+      ${window.iasdDispositivo && window.iasdDispositivo.volume && html`<button class="pmf fx" title="Deixa todos os vídeos com o mesmo volume" onClick=${() => setVolAberto(true)}>🔊 Volume</button>`}
       ${window.iasdDispositivo && window.iasdDispositivo.alternarBarra && html`<button class="pmf fx" title="Barra que fica por cima das outras janelas (Ctrl+Shift+B)" onClick=${() => window.iasdDispositivo.alternarBarra()}>▭ Barra flutuante</button>`}
       <button class="pmf fx" title="Mostra as linhas que vão para o Louvor JA" onClick=${async () => setPrevia(await exportarLouvorJA(a, ev, null, true))}>👁 Prévia da liturgia</button>
       <button class="pmf" disabled=${!!exp} title="Gera um arquivo para abrir no Louvor JA em Importar Avulsa" onClick=${async () => {
@@ -1964,6 +1996,7 @@ function PainelMidia({ ev, onClose }) {
       ${marca && prox && html`<button class="pmf go" onClick=${() => marcar(a, prox, "iniciar")}>▶ ${rodando ? "Próximo" : "Começar"}: ${prox.titulo.slice(0, 28)}</button>`}
       ${marca && rodando && !prox && html`<button class="pmf" onClick=${() => marcar(a, rodando, "terminar")}>■ Encerrar culto</button>`}
     </div>`}
+    ${volAberto && html`<${VolumeVideos} onClose=${() => setVolAberto(false)} />`}
     ${previa && html`<div style="position:relative;z-index:60"><${Sheet} title="Como fica no Louvor JA" onClose=${() => setPrevia(null)}>
       <div class="mut" style="margin-bottom:10px">${previa.length} linhas, na ordem da liturgia. Cada música e vídeo é uma linha; partes marcadas “fora da liturgia” não entram.</div>
       ${previa.map((l, k) => html`<div class="lja" key=${k}><span class="ljc" style=${"background:" + l.cor}></span><b>${l.item}</b>${l.subitem && html`<span class="mut"> — ${l.subitem}</span>`}${l.tipo === "arquivo" ? html`<span class="tagm">arquivo</span>` : ""}</div>`)}

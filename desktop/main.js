@@ -40,7 +40,7 @@ ipcMain.handle("disp:nome", () => os.hostname());
 const limpaNome = t => t.replace(/[\\/:*?"<>|]/g, "_").replace(/\s+/g, " ").trim().slice(0, 80) || "Culto";
 function pastaDaLiturgia(arquivo) {
   // nome gerado pelo site: Liturgia_<titulo>_<dd-mm-aaaa>_llja.zip
-  const m = arquivo.match(/^Liturgia_(.*)_(\d{2})-(\d{2})-(\d{4})_llja\.zip$/i);
+  const m = arquivo.match(/^Liturgia_(.*)_(\d{2})-(\d{2})-(\d{4})(?:_llja\.zip|\.llja)$/i);
   const nome = m ? `${m[4]}-${m[3]}-${m[2]} - ${limpaNome(m[1])}` : limpaNome(arquivo.replace(/\.zip$/i, ""));
   return path.join(app.getPath("documents"), "Liturgia", nome);
 }
@@ -94,7 +94,81 @@ ipcMain.handle("yt:baixar", async (e, { url, arquivoLiturgia, nome, formato, idi
   await rodaYt(args, l => { const m = l.match(/\[download\]\s+([\d.]+)%/); if (m) e.sender.send("yt:progresso", { url, pct: parseFloat(m[1]) }); else if (/^\[(Merger|ExtractAudio)\]/.test(l)) e.sender.send("yt:progresso", { url, pct: 100, juntando: true }); });
   const f = achar();
   if (!f) throw new Error("O arquivo não foi salvo");
-  return path.join(pasta, f);
+  const final = path.join(pasta, f);
+  if (lerVol().ativo) {
+    e.sender.send("yt:progresso", { url, pct: 100, volume: true });
+    try { await igualarVolume(final); } catch (err) { console.error("volume:", err.message); } // se falhar, fica o arquivo como veio
+  }
+  return final;
+});
+
+
+// ===== Volume igual em todos os vídeos (normalização de loudness, EBU R128 / "loudnorm" do ffmpeg) =====
+// A referência é um vídeo com o volume ideal (ex.: Provai e Vede). O programa mede o volume dele (LUFS)
+// e deixa cada vídeo baixado com o mesmo volume percebido. Só o áudio é refeito; a imagem é copiada.
+const ffBin = () => path.join(path.dirname(ytBin()), "ffmpeg.exe");
+const volArq = () => path.join(app.getPath("userData"), "volume.json");
+const VOL_PADRAO = { ativo: true, alvo: -14, pico: -1.5, referencia: null };
+function lerVol() { try { return { ...VOL_PADRAO, ...JSON.parse(fs.readFileSync(volArq(), "utf8")) }; } catch (e) { return { ...VOL_PADRAO }; } }
+function gravarVol(v) { fs.writeFileSync(volArq(), JSON.stringify(v, null, 1)); return v; }
+function rodaFF(args, aoLer) {
+  return new Promise((ok, erro) => {
+    const p = spawn(ffBin(), ["-hide_banner", "-nostdin", ...args], { windowsHide: true });
+    let saida = ""; const ler = d => { const t = String(d); saida += t; if (saida.length > 400000) saida = saida.slice(-200000); aoLer && aoLer(t); };
+    p.stdout.on("data", ler); p.stderr.on("data", ler); p.on("error", erro);
+    p.on("close", c => c === 0 ? ok(saida) : erro(new Error("ffmpeg falhou (código " + c + "): " + saida.trim().split(/\r?\n/).slice(-2).join(" "))));
+  });
+}
+async function medirVolume(arq, alvo = -14, pico = -1.5) {
+  const out = await rodaFF(["-i", arq, "-vn", "-sn", "-dn", "-af", `loudnorm=I=${alvo}:TP=${pico}:LRA=11:print_format=json`, "-f", "null", "-"]);
+  const j = out.slice(out.lastIndexOf("{"), out.lastIndexOf("}") + 1);
+  const m = JSON.parse(j);
+  return { i: parseFloat(m.input_i), tp: parseFloat(m.input_tp), lra: parseFloat(m.input_lra), thresh: parseFloat(m.input_thresh), offset: parseFloat(m.target_offset) };
+}
+// devolve true se mexeu no arquivo
+async function igualarVolume(arq, aoProgresso) {
+  const v = lerVol();
+  if (/\.(mp3|wav|ogg)$/i.test(arq)) throw new Error("Formato não suportado para ajuste (use mp4 ou m4a)");
+  const med = await medirVolume(arq, v.alvo, v.pico);
+  if (!isFinite(med.i) || med.i < -70) return false;              // sem áudio / silêncio
+  if (Math.abs(med.i - v.alvo) < 0.8 && med.tp <= v.pico + 0.5) return false; // já está no volume
+  const ext = path.extname(arq).toLowerCase(), tmp = arq.slice(0, -ext.length) + ".ajustando" + ext;
+  const filtro = `loudnorm=I=${v.alvo}:TP=${v.pico}:LRA=11:measured_I=${med.i}:measured_TP=${med.tp}:measured_LRA=${med.lra}:measured_thresh=${med.thresh}:offset=${med.offset}:linear=true:print_format=summary`;
+  const soAudio = /\.(m4a|mp3|aac|wav|ogg|opus)$/i.test(ext);
+  const args = ["-y", "-i", arq, "-map", "0:v?", "-map", "0:a:0", "-c:v", "copy", "-af", filtro, "-ar", "48000", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", tmp];
+  if (soAudio) args.splice(args.indexOf("-map"), 2); // sem faixa de vídeo
+  try { await rodaFF(args, t => { const m = t.match(/time=(\d+):(\d+):([\d.]+)/); if (m && aoProgresso) aoProgresso(+m[1] * 3600 + +m[2] * 60 + +m[3]); }); }
+  catch (e) { try { fs.unlinkSync(tmp); } catch (x) {} throw e; }
+  fs.renameSync(tmp, arq);
+  return true;
+}
+ipcMain.handle("vol:config", () => lerVol());
+ipcMain.handle("vol:ativar", (e, ativo) => gravarVol({ ...lerVol(), ativo: !!ativo }));
+ipcMain.handle("vol:alvo", (e, alvo) => { const a = Math.max(-30, Math.min(-8, parseFloat(alvo))); if (!isFinite(a)) throw new Error("Valor inválido"); return gravarVol({ ...lerVol(), alvo: Math.round(a * 10) / 10, referencia: null }); });
+// escolhe um vídeo de referência (ex.: Provai e Vede) e passa a usar o volume dele como alvo
+ipcMain.handle("vol:referencia", async e => {
+  const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: "Escolha o vídeo com o volume ideal", properties: ["openFile"], filters: [{ name: "Vídeo ou áudio", extensions: ["mp4", "mov", "mkv", "webm", "m4a", "mp3", "wav"] }] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  const med = await medirVolume(r.filePaths[0]);
+  if (!isFinite(med.i) || med.i < -60) throw new Error("Esse arquivo não tem áudio suficiente para medir");
+  return gravarVol({ ...lerVol(), alvo: Math.round(med.i * 10) / 10, pico: Math.min(-1, Math.round(med.tp * 10) / 10), referencia: path.basename(r.filePaths[0]) });
+});
+// ajusta arquivos que já estão no PC (o original fica guardado na subpasta "_originais")
+ipcMain.handle("vol:ajustarArquivos", async e => {
+  const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: "Vídeos para igualar o volume", properties: ["openFile", "multiSelections"], filters: [{ name: "Vídeo ou áudio", extensions: ["mp4", "mov", "m4a"] }] });
+  if (r.canceled) return [];
+  const res = [];
+  for (const [k, f] of r.filePaths.entries()) {
+    e.sender.send("vol:progresso", { arquivo: path.basename(f), n: k + 1, total: r.filePaths.length });
+    try {
+      const bk = path.join(path.dirname(f), "_originais"); fs.mkdirSync(bk, { recursive: true });
+      const copia = path.join(bk, path.basename(f)); if (!fs.existsSync(copia)) fs.copyFileSync(f, copia);
+      const mudou = await igualarVolume(f);
+      if (!mudou) fs.unlinkSync(copia);
+      res.push({ arquivo: path.basename(f), mudou });
+    } catch (err) { res.push({ arquivo: path.basename(f), erro: err.message }); }
+  }
+  return res;
 });
 
 // ===== Atualização automática do programa =====
@@ -138,7 +212,7 @@ async function verificarAtualizacao(manual) {
 function prepararDownloads(ses) {
   ses.on("will-download", (e, item) => {
     const nome = item.getFilename();
-    if (!/_llja\.zip$/i.test(nome)) return; // outros downloads: pergunta onde salvar, como sempre
+    if (!/(_llja\.zip|\.llja)$/i.test(nome)) return; // outros downloads: pergunta onde salvar, como sempre
     const pasta = pastaDaLiturgia(nome);
     fs.mkdirSync(pasta, { recursive: true });
     const destino = path.join(pasta, nome);
