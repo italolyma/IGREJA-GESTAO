@@ -13,7 +13,7 @@ const TZ = "-03:00";
 const semAcento = (s: string) => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().trim();
 const local = (ts: string) => { const d = new Date(new Date(ts).getTime() - 3 * 3600e3); return d.toISOString().slice(0, 16).replace("T", " "); };
 const DSEM = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
-const PADRAO: Record<string, string> = { gemini: "gemini-2.5-flash", anthropic: "claude-sonnet-5-5", openai: "gpt-4.1-mini" };
+const PADRAO: Record<string, string> = { gemini: "gemini-3.5-flash-lite", anthropic: "claude-sonnet-5-5", openai: "gpt-4.1-mini" };
 
 // ---------- ferramentas ----------
 const S = (props: Record<string, unknown>, req: string[] = []) => ({ type: "object", properties: props, required: req });

@@ -2657,7 +2657,7 @@ function MinisterioForm({ m, onClose }) {
 
 /* ---------- perfil ---------- */
 /* ---------- inteligência artificial: configuração (admin) e assistente (líderes) ---------- */
-const IA_PROV = { gemini: { nome: "Gemini (Google)", modelo: "gemini-2.5-flash", onde: "aistudio.google.com → Get API key" }, anthropic: { nome: "Claude (Anthropic)", modelo: "claude-sonnet-5-5", onde: "console.anthropic.com → API Keys" }, openai: { nome: "OpenAI (ChatGPT)", modelo: "gpt-4.1-mini", onde: "platform.openai.com → API keys" } };
+const IA_PROV = { gemini: { nome: "Gemini (Google)", modelo: "gemini-3.5-flash-lite", onde: "aistudio.google.com → Get API key" }, anthropic: { nome: "Claude (Anthropic)", modelo: "claude-sonnet-5-5", onde: "console.anthropic.com → API Keys" }, openai: { nome: "OpenAI (ChatGPT)", modelo: "gpt-4.1-mini", onde: "platform.openai.com → API keys" } };
 const fnIA = async body => { const { data, error } = await sb.functions.invoke("assistente", { body });
   if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.erro) m = j.erro; } catch (e) {} throw new Error(m); }
   if (data && data.erro) throw new Error(data.erro); return data; };
