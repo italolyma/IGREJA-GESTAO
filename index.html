@@ -687,6 +687,20 @@ const Chip = ({ k, map }) => html`<span class=${"chip " + k}>${(map || {})[k] ||
 function Toast({ msg }) { return msg ? html`<div class=${"toast " + (msg.err ? "err" : "")}>${msg.t}${msg.acao && html`<button class="tdesf" onClick=${msg.acao.fn}>${msg.acao.rot}</button>`}</div>` : null; }
 
 /* ---------- autenticação ---------- */
+function EntrarEquipeLogado({ token }) {
+  const [nome, setNome] = useState(null); const [st, setSt] = useState(""); const [busy, setBusy] = useState(false);
+  useEffect(() => { sb.rpc("equipe_do_link", { p_token: token }).then(({ data }) => setNome(data || "")); }, [token]);
+  const sair = () => { location.hash = "#inicio"; location.reload(); };
+  async function entrar() { setBusy(true); const { data, error } = await sb.rpc("entrar_equipe", { p_token: token }); setBusy(false); setSt(error ? "⚠ " + error.message : "✓ Pronto! Você agora faz parte da equipe de " + data + "."); }
+  return html`<div class="cvw"><div class="cvh"><div class="cvlogo">IASD Central de Imperatriz</div></div>
+    <div class="card" style="text-align:center">${nome === null ? html`<div class="mut">Carregando…</div>` : !nome ? html`<h3>Link de equipe inválido</h3><button class="btn" onClick=${sair}>Ir para o início</button>` : st ? html`
+      <h3 style="margin:6px 0">${st}</h3><button class="btn" style="width:100%;margin-top:10px" onClick=${sair}>Ir para o início</button>` : html`
+      <div class="mut">Você já está com a conta aberta.</div><h2 style="margin:8px 0">Entrar na equipe de ${nome}?</h2>
+      <button class="btn" style="width:100%;margin-top:8px" disabled=${busy} onClick=${entrar}>${busy ? "Entrando…" : "Entrar na equipe"}</button>
+      <button class="lnk" style="display:block;margin:12px auto 0" onClick=${sair}>agora não</button>
+      <div class="mut" style="font-size:12px;margin-top:12px">É outra pessoa? Saia da conta em Perfil e abra o link de novo para criar a conta dela.</div>`}</div></div>`;
+}
+
 function Auth({ equipe }) {
   const [modo, setModo] = useState(equipe ? "criar" : "entrar");
   const [f, setF] = useState({ nome: "", email: "", senha: "", telefone: "" });
@@ -764,6 +778,7 @@ function App() {
   if (recovery) return html`<${NovaSenha} onDone=${() => setRecovery(false)} />`;
   if (!session && location.hash === "#barra") return html`<div class="barra"><span class="bmut">Entre no programa principal primeiro.</span><button class="bx" onClick=${() => window.iasdDispositivo && window.iasdDispositivo.fecharBarra && window.iasdDispositivo.fecharBarra()}>✕</button></div>`;
   const linkEq = location.hash.match(/^#entrar\/([a-f0-9]{64})/);
+  if (linkEq && session) return html`<${EntrarEquipeLogado} token=${linkEq[1]} />`;
   if (linkEq) { try { localStorage.setItem("equipePendente", linkEq[1]); } catch (e) {} }
   if (!session) return window.iasdDispositivo && !pessoal ? html`<${Pareamento} onPessoal=${() => setPessoal(true)} />` : html`<${Auth} equipe=${linkEq ? linkEq[1] : (() => { try { return localStorage.getItem("equipePendente"); } catch (e) { return null; } })()} />`;
   return html`<${Main} uid=${session.user.id} />`;
