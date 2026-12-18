@@ -445,6 +445,7 @@ html.modo-barra .toast{bottom:4px;font-size:12px;padding:4px 10px}
 .unid input{padding-right:44px;-moz-appearance:textfield}.unid input::-webkit-inner-spin-button,.unid input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .lnk.inl{padding:0;margin-left:8px;font-weight:400;font-size:12px}
 .edsl{display:flex;gap:6px;align-items:center;margin-bottom:6px}.edsl input{flex:1}.edsl .btn{flex:none}
+.cvw{max-width:560px;margin:0 auto;padding:18px 14px}.cvh{text-align:center;margin:10px 0 16px}.cvlogo{font-family:'Roboto Slab',Georgia,serif;font-size:20px;font-weight:700;color:var(--navy,#1b2a4a)}
 .chips.mini{margin-top:6px;gap:4px}.chips.mini button{padding:3px 9px;font-size:12px}
 details.mais{margin-top:16px;border-top:1px solid var(--borda);padding-top:10px}
 details.mais summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--azul);list-style:none}
@@ -700,6 +701,8 @@ function App() {
     const { data } = sb.auth.onAuthStateChange((ev, s) => { setSession(s); if (ev === "PASSWORD_RECOVERY") setRecovery(true); });
     return () => data.subscription.unsubscribe();
   }, []);
+  const convite = location.hash.match(/^#enviar\/([a-f0-9]{64})/);
+  if (convite) return html`<${EnviarConvidado} token=${convite[1]} />`;
   if (session === undefined) return html`<div class="empty">Carregando…</div>`;
   if (recovery) return html`<${NovaSenha} onDone=${() => setRecovery(false)} />`;
   if (!session && location.hash === "#barra") return html`<div class="barra"><span class="bmut">Entre no programa principal primeiro.</span><button class="bx" onClick=${() => window.iasdDispositivo && window.iasdDispositivo.fecharBarra && window.iasdDispositivo.fecharBarra()}>✕</button></div>`;
@@ -1088,6 +1091,7 @@ function Programa({ ev }) {
   const gerais = a.anexos.filter(x => x.evento_id === ev.id && !x.item_id);
   const [editItem, setEditItem] = useState(null);
   const [anexarEm, setAnexarEm] = useState(undefined);
+  const [conviteEm, setConviteEm] = useState(null);
   const [copiar, setCopiar] = useState(false);
   const [salvarM, setSalvarM] = useState(false);
   const [rapida, setRapida] = useState(false);
@@ -1168,6 +1172,7 @@ function Programa({ ev }) {
                 ${podeEditar && html`<button onClick=${() => setEditItem(i)}>✏️ Editar parte</button>`}
                 ${a.isLider && html`<button onClick=${() => setNovoSub(i.id)}>🎵 Adicionar música / vídeo</button>`}
                 <button onClick=${() => setAnexarEm(i.id)}>📎 Arquivo ou link</button>
+                ${a.isLider && html`<button onClick=${() => setConviteEm(i)}>🔗 Link para alguém enviar o material</button>`}
                 ${a.isLider && html`<hr /><button onClick=${() => mover(i, -1)}>↑ Subir</button><button onClick=${() => mover(i, 1)}>↓ Descer</button>
                   <button onClick=${() => setEditItem({ evento_id: ev.id, titulo: "", depoisDe: i.id, ordem: i.ordem + 1, secao: "", horario: prevP[n].fim })}>＋ Inserir parte abaixo</button>
                   <button onClick=${() => a.run(sb.from("programa_itens").update({ fora_liturgia: !i.fora_liturgia }).eq("id", i.id))}>${i.fora_liturgia ? "✓ Incluir na liturgia (Louvor JA)" : "⊘ Não levar para a liturgia"}</button>
@@ -1191,6 +1196,7 @@ function Programa({ ev }) {
     </div>
     ${editItem && html`<${ItemForm} item=${editItem} onClose=${() => setEditItem(null)} />`}
     ${anexarEm !== undefined && html`<${AnexoForm} ev=${ev} itemId=${anexarEm} onClose=${() => setAnexarEm(undefined)} />`}
+    ${conviteEm && html`<${ConviteSheet} ev=${ev} item=${conviteEm} onClose=${() => setConviteEm(null)} />`}
     ${copiar && html`<${CopiarPrograma} ev=${ev} onClose=${() => setCopiar(false)} />`}
     ${salvarM && html`<${SalvarModelo} ev=${ev} onClose=${() => setSalvarM(false)} />`}
   `;
@@ -1401,6 +1407,105 @@ function ItemForm({ item: item0, onClose }) {
   </${Sheet}>`;
 }
 
+// ===== Link para convidado: a pessoa (sem conta) anexa arquivos e links na parte dela =====
+const fnConvite = async body => { const { data, error } = await sb.functions.invoke("convite", { body });
+  if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.erro) m = j.erro; } catch (e) {} throw new Error(m); }
+  if (data && data.erro) throw new Error(data.erro); return data; };
+const linkConvite = t => location.origin + location.pathname + "#enviar/" + t;
+function EnviarConvidado({ token }) {
+  const [d, setD] = useState(null); const [erro, setErro] = useState("");
+  const [tipo, setTipo] = useState("arquivo"); const [url, setUrl] = useState(""); const [titulo, setTitulo] = useState("");
+  const [files, setFiles] = useState([]); const [busy, setBusy] = useState(""); const [msg, setMsg] = useState("");
+  const [formato, setFormato] = useState("video");
+  useEffect(() => { fnConvite({ acao: "ver", token }).then(setD).catch(e => setErro(e.message)); }, [token]);
+  const yt = ehLinkYouTube(url.trim());
+  async function enviar(e) {
+    e.preventDefault(); setMsg("");
+    try {
+      if (tipo === "link") {
+        setBusy("Enviando…");
+        const r = await fnConvite({ acao: "link", token, url: url.trim(), titulo, formato });
+        setD({ ...d, anexos: r.anexos }); setUrl(""); setTitulo("");
+      } else {
+        let r;
+        for (const [k, file] of files.entries()) {
+          setBusy(`Enviando ${k + 1} de ${files.length}…`);
+          const u = await fnConvite({ acao: "upload", token, nome: file.name, tamanho: file.size });
+          const up = await sb.storage.from("anexos").uploadToSignedUrl(u.path, u.token, file, { contentType: file.type || undefined });
+          if (up.error) throw up.error;
+          r = await fnConvite({ acao: "confirmar", token, path: u.path, nome: file.name, titulo: files.length === 1 && titulo.trim() ? titulo.trim() : file.name, tamanho: file.size });
+        }
+        setD({ ...d, anexos: r.anexos }); setFiles([]); setTitulo(""); e.target.reset();
+      }
+      setMsg("✓ Recebido! A equipe de mídia já tem acesso.");
+    } catch (err) { setMsg("⚠ " + err.message); }
+    setBusy("");
+  }
+  async function remover(x) {
+    if (!confirm(`Tirar "${x.titulo}"?`)) return;
+    try { const r = await fnConvite({ acao: "remover", token, id: x.id }); setD({ ...d, anexos: r.anexos }); } catch (err) { setMsg("⚠ " + err.message); }
+  }
+  const quando = d && new Date(d.evento.inicio).toLocaleString("pt-BR", { weekday: "long", day: "2-digit", month: "long", hour: "2-digit", minute: "2-digit" });
+  return html`<div class="cvw">
+    <div class="cvh"><div class="cvlogo">IASD Central de Imperatriz</div><div class="mut">Envio de material para o culto</div></div>
+    ${erro ? html`<div class="card" style="text-align:center"><h3>Link indisponível</h3><div class="mut">${erro}</div></div>`
+    : !d ? html`<div class="empty">Carregando…</div>` : html`
+      <div class="card">
+        <div class="mut" style="font-size:13px">${d.nome ? "Olá, " + d.nome + "!" : "Olá!"} Este é o seu espaço para mandar o que vai usar no culto.</div>
+        <h2 style="margin:8px 0 2px">${d.item ? d.item.titulo : d.evento.titulo}</h2>
+        <div class="mut">${d.evento.titulo} · ${quando}${d.item && d.item.horario ? " · sua parte às " + d.item.horario : ""}</div>
+      </div>
+      <form class="card" onSubmit=${enviar}>
+        <div class="seg" style="margin-top:0"><button type="button" class=${tipo === "arquivo" ? "on" : ""} onClick=${() => setTipo("arquivo")}>📎 Arquivo</button><button type="button" class=${tipo === "link" ? "on" : ""} onClick=${() => setTipo("link")}>🔗 Link</button></div>
+        ${tipo === "arquivo" ? html`<label>Slides, vídeo, música, imagem ou PDF (até 50 MB cada)</label><input type="file" multiple required onChange=${e => setFiles([...e.target.files])} />`
+          : html`<label>Link do YouTube, Google Drive, Spotify…</label><input required value=${url} onInput=${e => setUrl(e.target.value)} placeholder="https://" inputmode="url" />
+            ${yt && html`<label>Vai usar</label><div class="seg" style="margin:0"><button type="button" class=${formato === "video" ? "on" : ""} onClick=${() => setFormato("video")}>🎬 Vídeo</button><button type="button" class=${formato === "audio" ? "on" : ""} onClick=${() => setFormato("audio")}>🎵 Só o áudio</button></div>`}`}
+        ${(tipo === "link" || files.length <= 1) && html`<label>Descrição (opcional)</label><input value=${titulo} onInput=${e => setTitulo(e.target.value)} placeholder="Ex.: Playback, Slides da pregação" />`}
+        <button class="btn" style="width:100%;margin-top:14px;padding:13px" disabled=${!!busy}>${busy || "Enviar"}</button>
+        ${msg && html`<div style="margin-top:10px;font-weight:600;color:${msg[0] === "⚠" ? "var(--err)" : "var(--ok)"}">${msg}</div>`}
+      </form>
+      ${d.anexos.length > 0 && html`<div class="card"><h3>O que você já mandou</h3>
+        ${d.anexos.map(x => html`<div class="anexo" key=${x.id}><span>${x.tipo === "link" ? "🔗" : "📎"}</span>
+          ${x.tipo === "link" ? html`<a href=${x.url} target="_blank" rel="noopener">${x.titulo}</a>` : html`<span>${x.titulo}</span>`}
+          <span class="mut" style="font-size:11px">${x.tipo === "arquivo" ? kb(x.tamanho) : ""}</span>
+          <button class="ib" title="Tirar" onClick=${() => remover(x)}>🗑</button></div>`)}</div>`}
+      <div class="mut" style="text-align:center;font-size:12px;margin:8px 0 24px">Pode voltar neste mesmo link para mandar mais coisas até o dia do culto.</div>`}
+  </div>`;
+}
+function ConviteSheet({ ev, item, onClose }) {
+  const a = useApp();
+  const [lista, setLista] = useState(null); const [nome, setNome] = useState(item?.responsavel_nome || ""); const [busy, setBusy] = useState(false);
+  const carregar = useCallback(async () => {
+    let q = sb.from("convites_envio").select("*").eq("evento_id", ev.id).eq("ativo", true).order("criado_em");
+    q = item ? q.eq("item_id", item.id) : q.is("item_id", null);
+    const { data, error } = await q; if (error) a.notify(error.message, true); setLista(data || []);
+  }, [ev.id, item?.id]);
+  useEffect(() => { carregar(); }, [carregar]);
+  async function criar(e) {
+    e.preventDefault(); setBusy(true);
+    const { error } = await sb.from("convites_envio").insert({ evento_id: ev.id, item_id: item?.id || null, nome: nome.trim() || null });
+    setBusy(false); if (error) return a.notify(error.message, true); carregar();
+  }
+  const texto = c => `Olá${c.nome ? ", " + c.nome.split(" ")[0] : ""}! Para o ${ev.titulo} (${fmtDia(ev.inicio)}), mande por este link o que vai usar${item ? " em \"" + item.titulo + "\"" : ""} (slides, vídeo, música ou link do YouTube):\n${linkConvite(c.token)}`;
+  const copiar = async c => { try { await navigator.clipboard.writeText(linkConvite(c.token)); a.notify("Link copiado"); } catch (e) { prompt("Copie o link:", linkConvite(c.token)); } };
+  const desativar = async c => { if (!confirm("Desativar este link? Quem tiver ele não consegue mais enviar.")) return; await sb.from("convites_envio").update({ ativo: false }).eq("id", c.id); carregar(); };
+  return html`<${Sheet} title=${"Link para enviar material" + (item ? ": " + item.titulo : "")} onClose=${onClose}>
+    <div class="mut" style="margin-bottom:10px">Mande o link para o convidado ou para quem vai participar. Ele abre sem precisar de conta e anexa arquivos e links direto ${item ? "nesta parte" : "no evento"}. Vale até 2 dias depois do culto.</div>
+    ${lista && lista.map(c => html`<div class="card" key=${c.id} style="padding:12px">
+      <div class="row between"><b>${c.nome || "Sem nome"}</b><button class="lnk del" onClick=${() => desativar(c)}>desativar</button></div>
+      <input readonly value=${linkConvite(c.token)} onFocus=${e => e.target.select()} style="font-size:12px;margin-top:6px" />
+      <div class="row" style="gap:8px;margin-top:8px">
+        <button class="btn sm" onClick=${() => copiar(c)}>Copiar link</button>
+        <a class="btn sm ok" style="text-decoration:none" target="_blank" rel="noopener" href=${"https://wa.me/?text=" + encodeURIComponent(texto(c))}>Mandar no WhatsApp</a>
+      </div></div>`)}
+    <form class="card" onSubmit=${criar} style="padding:12px">
+      <label style="margin-top:0">${lista && lista.length ? "Gerar outro link para" : "Para quem é o link?"}</label>
+      <input value=${nome} onInput=${e => setNome(e.target.value)} placeholder="Nome da pessoa (opcional)" />
+      <button class="btn" style="width:100%;margin-top:10px" disabled=${busy}>${busy ? "Gerando…" : "Gerar link"}</button>
+    </form>
+  </${Sheet}>`;
+}
+
 function AnexoLinha({ x }) {
   const a = useApp();
   async function abrir() {
@@ -1418,7 +1523,7 @@ function AnexoLinha({ x }) {
   return html`<div class="anexo">
     <span>${x.tipo === "link" ? "🔗" : "📎"}</span>
     ${x.tipo === "link" ? html`<a href=${x.url} target="_blank" rel="noopener">${x.titulo}</a>` : html`<span class="lk" onClick=${abrir}>${x.titulo}</span>`}
-    <span class="mut" style="font-size:11px">${x.tipo === "arquivo" ? kb(x.tamanho) + " · " : ""}${a.nome(x.enviado_por).split(" ")[0]}</span>
+    <span class="mut" style="font-size:11px">${x.tipo === "arquivo" ? kb(x.tamanho) + " · " : ""}${x.enviado_por ? a.nome(x.enviado_por).split(" ")[0] : (x.enviado_nome || "convidado")}</span>
     ${pode && html`<button class="ib" onClick=${remover}>🗑</button>`}
   </div>`;
 }
