@@ -733,7 +733,7 @@ function Auth({ equipe }) {
     ${nomeEq && html`<div class="card" style="text-align:center;background:#1b2a4a;color:#fff;margin-bottom:10px"><div style="font-size:13px;opacity:.8">Cadastro na equipe de</div><b style="font-size:19px">${nomeEq}</b>
       <div style="font-size:12.5px;opacity:.85;margin-top:4px">${modo === "criar" ? "Crie sua conta abaixo. Se já tem conta, toque em \"Entrar\" lá embaixo." : "Entre com sua conta para fazer parte da equipe."}</div></div>`}
     <form class="card" onSubmit=${go}>
-      ${modo === "criar" && html`<label>Nome</label><input value=${f.nome} onInput=${set("nome")} autocomplete="name" placeholder="Seu nome completo" />
+      ${modo === "criar" && html`<label>Nome</label><input value=${f.nome} onInput=${set("nome")} autocomplete="name" placeholder="Seu nome" />
         <label>WhatsApp</label><input value=${f.telefone} onInput=${set("telefone")} inputmode="tel" autocomplete="tel" placeholder="(99) 99999-9999" />`}
       <label>E-mail</label><input type="email" required value=${f.email} onInput=${set("email")} autocomplete="email" />
       ${modo !== "recuperar" && html`<label>Senha</label><input type="password" required minlength="6" value=${f.senha} onInput=${set("senha")} autocomplete=${modo === "criar" ? "new-password" : "current-password"} />`}
@@ -2619,7 +2619,7 @@ function CadastroEquipe({ token }) {
         <div class="mut" style="font-size:12px;margin-top:10px">Dica: mande para você mesmo no WhatsApp para não perder.</div></div>`
     : html`<form class="card" onSubmit=${enviar}>
         <h2 style="margin:0 0 4px">Equipe de ${d.equipe}</h2><div class="mut">Preencha para entrar na escala. Não precisa de senha.</div>
-        <label>Seu nome</label><input required value=${f.nome} onInput=${e => setF({ ...f, nome: e.target.value })} placeholder="Seu nome completo" autocomplete="name" />
+        <label>Seu nome</label><input required value=${f.nome} onInput=${e => setF({ ...f, nome: e.target.value })} placeholder="Seu nome" autocomplete="name" />
         <label>WhatsApp (com DDD)</label><input required inputmode="tel" value=${f.telefone} onInput=${e => setF({ ...f, telefone: e.target.value })} placeholder="(99) 99999-9999" autocomplete="tel" />
         <label>O que você faz?</label><div class="chips">${d.funcoes.map(x => html`<button type="button" key=${x.id} class=${f.funcoes.includes(x.id) ? "on" : ""} onClick=${() => tog(x.id)}>${x.nome}</button>`)}</div>
         <button class="btn" style="width:100%;margin-top:16px;padding:13px" disabled=${busy}>${busy ? "Enviando…" : "Fazer cadastro"}</button>
