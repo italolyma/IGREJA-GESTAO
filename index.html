@@ -751,6 +751,8 @@ function App() {
   if (convite) return html`<${EnviarConvidado} token=${convite[1]} />`;
   const minhaEsc = location.hash.match(/^#escala\/([a-f0-9]{64})/);
   if (minhaEsc) return html`<${MinhaEscalaLink} token=${minhaEsc[1]} />`;
+  const cadEq = location.hash.match(/^#cadastro\/([a-f0-9]{64})/);
+  if (cadEq) return html`<${CadastroEquipe} token=${cadEq[1]} />`;
   if (session === undefined) return html`<div class="empty">Carregando…</div>`;
   if (recovery) return html`<${NovaSenha} onDone=${() => setRecovery(false)} />`;
   if (!session && location.hash === "#barra") return html`<div class="barra"><span class="bmut">Entre no programa principal primeiro.</span><button class="bx" onClick=${() => window.iasdDispositivo && window.iasdDispositivo.fecharBarra && window.iasdDispositivo.fecharBarra()}>✕</button></div>`;
@@ -2427,6 +2429,7 @@ function EscalaPessoas({ D, recarregar, abrir, vezes }) {
   async function add(e) { e.preventDefault(); if (!novo.trim()) return; if (await a.run(sb.from("voluntarios").insert({ nome: novo.trim().toUpperCase() }), "Pessoa adicionada")) { setNovo(""); recarregar(); } }
   const lista = D.vols.filter(v => v.nome.toLowerCase().includes(busca.toLowerCase()));
   return html`
+    ${a.isLider && html`<${LinksCadastro} />`}
     ${a.isLider && html`<form class="row" style="gap:6px;margin:6px 0 10px" onSubmit=${add}><input value=${novo} onInput=${e => setNovo(e.target.value)} placeholder="Nome de quem serve" /><button class="btn sm">Adicionar</button></form>`}
     <input placeholder="Buscar…" value=${busca} onInput=${e => setBusca(e.target.value)} style="margin-bottom:8px" />
     ${lista.map(v => { const fs = D.vf.filter(x => x.voluntario_id === v.id).map(x => D.funcoes.find(f => f.id === x.funcao_id)?.nome).filter(Boolean); const bl = D.bloq.filter(b => b.voluntario_id === v.id).length;
@@ -2494,6 +2497,7 @@ function EscalaFuncoes({ D, recarregar }) {
       <div class="row" style="gap:10px;flex-wrap:wrap;align-items:center;margin-top:6px">
         <div class="dsem">${DSEM.map((d, i) => html`<button key=${i} type="button" disabled=${!a.isLider} class=${(f.dias || []).includes(i) ? "on" : ""} onClick=${() => togDia(f, i)}>${d[0]}</button>`)}</div>
         <label class="row" style="gap:4px;margin:0;align-items:center">pessoas <select style="width:auto" disabled=${!a.isLider} value=${f.qtd} onChange=${e => up(f, { qtd: +e.target.value })}>${[1, 2, 3, 4].map(n => html`<option value=${n}>${n}</option>`)}</select></label>
+        <select style="width:auto" disabled=${!a.isLider} value=${f.ministerio_id || ""} onChange=${e => up(f, { ministerio_id: e.target.value || null })}><option value="">sem equipe</option>${a.ministerios.map(m => html`<option value=${m.id}>${m.nome}</option>`)}</select>
         <label class="row" style="gap:4px;margin:0;align-items:center" title="A mesma pessoa no mês inteiro"><input type="checkbox" style="width:auto" disabled=${!a.isLider} checked=${f.mensal} onChange=${e => up(f, { mensal: e.target.checked })} /> do mês</label>
         <label class="row" style="gap:4px;margin:0;align-items:center"><input type="checkbox" style="width:auto" disabled=${!a.isLider} checked=${f.ativo} onChange=${e => up(f, { ativo: e.target.checked })} /> ativa</label>
         ${a.isLider && html`<button class="lnk del" onClick=${() => confirm(`Excluir a função ${f.nome}? Sai também da escala.`) && up && a.run(sb.from("funcoes_escala").delete().eq("id", f.id)).then(recarregar)}>excluir</button>`}
@@ -2542,6 +2546,48 @@ function MinhaEscalaLink({ token }) {
         ${msg && html`<div style="margin-top:8px;color:var(--err);font-weight:600">${msg}</div>`}
       </div>
       <div class="mut" style="text-align:center;font-size:12px;margin:10px 0 24px">Guarde este link — ele é só seu.</div>`}
+  </div>`;
+}
+
+/* ---------- cadastro por equipe (link para o grupo do departamento) ---------- */
+const linkCadastro = t => location.origin + location.pathname + "#cadastro/" + t;
+const textoCadastro = m => `*Escala da ${m.nome} – IASD Central*\n\nPara organizar a escala, cada um que serve na equipe de ${m.nome} precisa fazer um cadastro rápido (leva 1 minuto, não precisa de senha):\n\n👉 ${linkCadastro(m.token_cadastro)}\n\nColoque seu nome, WhatsApp e marque o que você faz. No final aparece o *seu link pessoal* — guarde ele: por lá você vê quando está escalado, confirma, pede troca e bloqueia os dias em que não pode.`;
+function LinksCadastro() {
+  const a = useApp();
+  const copiar = async m => { try { await navigator.clipboard.writeText(textoCadastro(m)); a.notify("Texto copiado — cole no grupo"); } catch (e) { prompt("Copie:", textoCadastro(m)); } };
+  return html`<div class="card"><h3>Links de cadastro por equipe</h3>
+    <div class="mut" style="margin-bottom:8px">Mande no grupo de cada departamento. A pessoa se cadastra sozinha e já entra na escala com as funções que marcou.</div>
+    ${a.ministerios.filter(m => m.token_cadastro).map(m => html`<div class="row between" key=${m.id} style="padding:7px 0;border-top:1px solid var(--borda);gap:8px;flex-wrap:wrap">
+      <b>${m.nome}</b><span class="row" style="gap:6px">
+        <button class="btn sm sec" onClick=${() => copiar(m)}>Copiar texto</button>
+        <a class="btn sm ok" style="text-decoration:none" target="_blank" rel="noopener" href=${"https://wa.me/?text=" + encodeURIComponent(textoCadastro(m))}>WhatsApp</a></span></div>`)}
+  </div>`;
+}
+function CadastroEquipe({ token }) {
+  const [d, setD] = useState(null); const [erro, setErro] = useState(""); const [f, setF] = useState({ nome: "", telefone: "", funcoes: [] });
+  const [busy, setBusy] = useState(false); const [ok, setOk] = useState(null); const [msg, setMsg] = useState("");
+  const fn = async body => { const { data, error } = await sb.functions.invoke("cadastro", { body: { token, ...body } });
+    if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.erro) m = j.erro; } catch (e) {} throw new Error(m); } if (data && data.erro) throw new Error(data.erro); return data; };
+  useEffect(() => { fn({ acao: "ver" }).then(setD).catch(e => setErro(e.message)); }, [token]);
+  const tog = id => setF({ ...f, funcoes: f.funcoes.includes(id) ? f.funcoes.filter(x => x !== id) : [...f.funcoes, id] });
+  async function enviar(e) { e.preventDefault(); setBusy(true); setMsg(""); try { setOk(await fn({ acao: "enviar", ...f })); } catch (err) { setMsg(err.message); } setBusy(false); }
+  return html`<div class="cvw">
+    <div class="cvh"><div class="cvlogo">IASD Central de Imperatriz</div><div class="mut">Cadastro da escala</div></div>
+    ${erro ? html`<div class="card" style="text-align:center"><h3>Link indisponível</h3><div class="mut">${erro}</div></div>` : !d ? html`<div class="empty">Carregando…</div>`
+    : ok ? html`<div class="card" style="text-align:center"><h2 style="margin:4px 0">✓ Pronto, ${ok.nome.split(" ")[0]}!</h2>
+        <div class="mut">Você já está na escala da equipe de ${d.equipe}.</div>
+        <div style="margin:14px 0 6px;font-weight:600">Este é o seu link pessoal — guarde ele:</div>
+        <a class="btn" style="display:block;text-decoration:none" href=${linkVol(ok.token)}>Abrir minha escala</a>
+        <a class="btn ok" style="display:block;text-decoration:none;margin-top:8px" target="_blank" rel="noopener" href=${"https://wa.me/?text=" + encodeURIComponent("Meu link da escala da igreja: " + linkVol(ok.token))}>Mandar para mim no WhatsApp</a>
+        <div class="mut" style="font-size:12px;margin-top:10px">Dica: mande para você mesmo no WhatsApp para não perder.</div></div>`
+    : html`<form class="card" onSubmit=${enviar}>
+        <h2 style="margin:0 0 4px">Equipe de ${d.equipe}</h2><div class="mut">Preencha para entrar na escala. Não precisa de senha.</div>
+        <label>Seu nome</label><input required value=${f.nome} onInput=${e => setF({ ...f, nome: e.target.value })} placeholder="Como te chamam na igreja" autocomplete="name" />
+        <label>WhatsApp (com DDD)</label><input required inputmode="tel" value=${f.telefone} onInput=${e => setF({ ...f, telefone: e.target.value })} placeholder="(99) 99999-9999" autocomplete="tel" />
+        <label>O que você faz?</label><div class="chips">${d.funcoes.map(x => html`<button type="button" key=${x.id} class=${f.funcoes.includes(x.id) ? "on" : ""} onClick=${() => tog(x.id)}>${x.nome}</button>`)}</div>
+        <button class="btn" style="width:100%;margin-top:16px;padding:13px" disabled=${busy}>${busy ? "Enviando…" : "Fazer cadastro"}</button>
+        ${msg && html`<div style="margin-top:8px;color:var(--err);font-weight:600">${msg}</div>`}
+      </form>`}
   </div>`;
 }
 
