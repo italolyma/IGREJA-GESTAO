@@ -685,9 +685,11 @@ const Chip = ({ k, map }) => html`<span class=${"chip " + k}>${(map || {})[k] ||
 function Toast({ msg }) { return msg ? html`<div class=${"toast " + (msg.err ? "err" : "")}>${msg.t}${msg.acao && html`<button class="tdesf" onClick=${msg.acao.fn}>${msg.acao.rot}</button>`}</div>` : null; }
 
 /* ---------- autenticação ---------- */
-function Auth() {
-  const [modo, setModo] = useState("entrar");
-  const [f, setF] = useState({ nome: "", email: "", senha: "" });
+function Auth({ equipe }) {
+  const [modo, setModo] = useState(equipe ? "criar" : "entrar");
+  const [f, setF] = useState({ nome: "", email: "", senha: "", telefone: "" });
+  const [nomeEq, setNomeEq] = useState("");
+  useEffect(() => { if (equipe) sb.rpc("equipe_do_link", { p_token: equipe }).then(({ data }) => setNomeEq(data || "")); }, [equipe]);
   const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
   const set = k => e => setF({ ...f, [k]: e.target.value });
   async function go(e) {
@@ -698,7 +700,7 @@ function Auth() {
         if (error) throw error;
       } else if (modo === "criar") {
         if (!f.nome.trim()) throw new Error("Informe seu nome");
-        const { data, error } = await sb.auth.signUp({ email: f.email.trim(), password: f.senha, options: { data: { nome: f.nome.trim() }, emailRedirectTo: location.href.split("#")[0] } });
+        const { data, error } = await sb.auth.signUp({ email: f.email.trim(), password: f.senha, options: { data: { nome: f.nome.trim(), telefone: f.telefone.trim() || null, equipe_token: equipe || null }, emailRedirectTo: location.href.split("#")[0] } });
         if (error) throw error;
         if (!data.session) setMsg("Conta criada! Abra o e-mail de confirmação e depois entre aqui.");
       } else {
@@ -712,8 +714,11 @@ function Auth() {
   return html`<div class="auth"><div class="auth-in">
     <img class="mark" src=${LOGO2} alt="Igreja Adventista do Sétimo Dia" />
     <div class="hello"><span>${modo === "criar" ? "Criar conta na" : modo === "recuperar" ? "Recuperar senha" : "Bem-vindo à"}</span><b>Central de Imperatriz</b></div>
+    ${nomeEq && html`<div class="card" style="text-align:center;background:#1b2a4a;color:#fff;margin-bottom:10px"><div style="font-size:13px;opacity:.8">Cadastro na equipe de</div><b style="font-size:19px">${nomeEq}</b>
+      <div style="font-size:12.5px;opacity:.85;margin-top:4px">${modo === "criar" ? "Crie sua conta abaixo. Se já tem conta, toque em \"Entrar\" lá embaixo." : "Entre com sua conta para fazer parte da equipe."}</div></div>`}
     <form class="card" onSubmit=${go}>
-      ${modo === "criar" && html`<label>Nome</label><input value=${f.nome} onInput=${set("nome")} autocomplete="name" />`}
+      ${modo === "criar" && html`<label>Nome</label><input value=${f.nome} onInput=${set("nome")} autocomplete="name" placeholder="Como te chamam na igreja" />
+        <label>WhatsApp</label><input value=${f.telefone} onInput=${set("telefone")} inputmode="tel" autocomplete="tel" placeholder="(99) 99999-9999" />`}
       <label>E-mail</label><input type="email" required value=${f.email} onInput=${set("email")} autocomplete="email" />
       ${modo !== "recuperar" && html`<label>Senha</label><input type="password" required minlength="6" value=${f.senha} onInput=${set("senha")} autocomplete=${modo === "criar" ? "new-password" : "current-password"} />`}
       <button class="btn" style="width:100%" disabled=${busy}>${modo === "entrar" ? "Entrar" : modo === "criar" ? "Criar conta" : "Enviar link"}</button>
@@ -756,7 +761,9 @@ function App() {
   if (session === undefined) return html`<div class="empty">Carregando…</div>`;
   if (recovery) return html`<${NovaSenha} onDone=${() => setRecovery(false)} />`;
   if (!session && location.hash === "#barra") return html`<div class="barra"><span class="bmut">Entre no programa principal primeiro.</span><button class="bx" onClick=${() => window.iasdDispositivo && window.iasdDispositivo.fecharBarra && window.iasdDispositivo.fecharBarra()}>✕</button></div>`;
-  if (!session) return window.iasdDispositivo && !pessoal ? html`<${Pareamento} onPessoal=${() => setPessoal(true)} />` : html`<${Auth} />`;
+  const linkEq = location.hash.match(/^#entrar\/([a-f0-9]{64})/);
+  if (linkEq) { try { localStorage.setItem("equipePendente", linkEq[1]); } catch (e) {} }
+  if (!session) return window.iasdDispositivo && !pessoal ? html`<${Pareamento} onPessoal=${() => setPessoal(true)} />` : html`<${Auth} equipe=${linkEq ? linkEq[1] : (() => { try { return localStorage.getItem("equipePendente"); } catch (e) { return null; } })()} />`;
   return html`<${Main} uid=${session.user.id} />`;
 }
 
@@ -884,6 +891,18 @@ function Main({ uid }) {
     setD({ profiles: profiles.filter(p => p.papel !== "dispositivo" || p.id === uid), ministerios, membros, eventos, escalas, patrimonio, itens: itens.filter(i => !i.pai_id), subs: itens.filter(i => i.pai_id), anexos, equipe, modelos, modeloItens, modeloFuncoes, pdf: (config && config[0] && config[0].pdf) || {} });
   }, [notify, uid]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { // entrou pelo link de cadastro de uma equipe: vira membro dela
+    (async () => {
+      const { data: { user } } = await sb.auth.getUser(); if (!user) return;
+      let tk = null; try { tk = localStorage.getItem("equipePendente"); } catch (e) {}
+      tk = tk || user.user_metadata?.equipe_token; if (!tk) return;
+      const { data, error } = await sb.rpc("entrar_equipe", { p_token: tk, p_telefone: user.user_metadata?.telefone || null });
+      try { localStorage.removeItem("equipePendente"); } catch (e) {}
+      if (user.user_metadata?.equipe_token) sb.auth.updateUser({ data: { equipe_token: null } });
+      if (/^#entrar\//.test(location.hash)) { location.hash = "#inicio"; setTab("inicio"); }
+      if (error) notify(error.message, true); else { notify("Pronto! Você agora faz parte da equipe de " + data); load(); }
+    })();
+  }, []);
   useEffect(() => { // programa ao vivo: quando alguém marca começo/fim, todos veem na hora
     let t; const ch = sb.channel("programa").on("postgres_changes", { event: "*", schema: "public", table: "programa_itens" }, () => { clearTimeout(t); t = setTimeout(load, 400); }).subscribe();
     return () => { clearTimeout(t); sb.removeChannel(ch); };
@@ -2550,13 +2569,13 @@ function MinhaEscalaLink({ token }) {
 }
 
 /* ---------- cadastro por equipe (link para o grupo do departamento) ---------- */
-const linkCadastro = t => location.origin + location.pathname + "#cadastro/" + t;
-const textoCadastro = m => `*Escala da ${m.nome} – IASD Central*\n\nPara organizar a escala, cada um que serve na equipe de ${m.nome} precisa fazer um cadastro rápido (leva 1 minuto, não precisa de senha):\n\n👉 ${linkCadastro(m.token_cadastro)}\n\nColoque seu nome, WhatsApp e marque o que você faz. No final aparece o *seu link pessoal* — guarde ele: por lá você vê quando está escalado, confirma, pede troca e bloqueia os dias em que não pode.`;
+const linkCadastro = t => location.origin + location.pathname + "#entrar/" + t;
+const textoCadastro = m => `*Equipe de ${m.nome} – IASD Central*\n\nEstamos usando o sistema da igreja para organizar programação, escalas e avisos. Cada um da equipe de ${m.nome} precisa criar sua conta no site (leva 1 minuto):\n\n👉 ${linkCadastro(m.token_cadastro)}\n\nCrie com seu nome, WhatsApp, e-mail e uma senha. Se pedir, confirme pelo e-mail que chegar. Pelo link você já entra direto na equipe de ${m.nome}.\n\nDica: no celular, depois de entrar, toque em *Instalar* para ter o app na tela inicial.`;
 function LinksCadastro() {
   const a = useApp();
   const copiar = async m => { try { await navigator.clipboard.writeText(textoCadastro(m)); a.notify("Texto copiado — cole no grupo"); } catch (e) { prompt("Copie:", textoCadastro(m)); } };
   return html`<div class="card"><h3>Links de cadastro por equipe</h3>
-    <div class="mut" style="margin-bottom:8px">Mande no grupo de cada departamento. A pessoa se cadastra sozinha e já entra na escala com as funções que marcou.</div>
+    <div class="mut" style="margin-bottom:8px">Mande no grupo de cada departamento. A pessoa cria a conta no site e já entra como membro da equipe.</div>
     ${a.ministerios.filter(m => m.token_cadastro).map(m => html`<div class="row between" key=${m.id} style="padding:7px 0;border-top:1px solid var(--borda);gap:8px;flex-wrap:wrap">
       <b>${m.nome}</b><span class="row" style="gap:6px">
         <button class="btn sm sec" onClick=${() => copiar(m)}>Copiar texto</button>
@@ -2599,6 +2618,7 @@ function Equipes() {
   return html`
     <div class="seg" style="margin-top:4px"><button class=${aba === "escala" ? "on" : ""} onClick=${() => setAba("escala")}>Escala do mês</button><button class=${aba === "equipes" ? "on" : ""} onClick=${() => setAba("equipes")}>Equipes</button><button class=${aba === "pessoas" ? "on" : ""} onClick=${() => setAba("pessoas")}>Pessoas (${a.profiles.length})</button></div>
     ${aba === "escala" ? html`<${EscalaMes} />` : aba === "equipes" ? html`
+      ${a.isLider && html`<${LinksCadastro} />`}
       ${a.isAdmin && html`<button class="btn" style="margin-bottom:10px" onClick=${() => setEditMin({})}>+ Nova equipe</button>`}
       ${a.ministerios.map(m => html`<${MinisterioCard} key=${m.id} m=${m} onEdit=${() => setEditMin(m)} />`)}
     ` : html`
