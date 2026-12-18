@@ -284,6 +284,28 @@ async function rodarOpenAI(chave: string, modelo: string, sistema: string, hist:
   return "Parei aqui porque a tarefa ficou longa demais. Peça o restante em partes.";
 }
 
+async function listarModelos(prov: string, chave: string) {
+  if (prov === "gemini") {
+    const out: { id: string; nome: string }[] = []; let pt = "";
+    for (let k = 0; k < 5; k++) {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=200${pt ? "&pageToken=" + pt : ""}`, { headers: { "x-goog-api-key": chave } });
+      const j = await r.json(); if (!r.ok) throw new Error("Gemini: " + (j.error?.message || r.status));
+      for (const m of j.models || []) if ((m.supportedGenerationMethods || []).includes("generateContent") && /gemini/i.test(m.name) && !/embedding|image|tts|audio|live|robotics/i.test(m.name))
+        out.push({ id: m.name.replace(/^models\//, ""), nome: m.displayName || m.name });
+      pt = j.nextPageToken; if (!pt) break;
+    }
+    return out;
+  }
+  if (prov === "anthropic") {
+    const r = await fetch("https://api.anthropic.com/v1/models?limit=100", { headers: { "x-api-key": chave, "anthropic-version": "2023-06-01" } });
+    const j = await r.json(); if (!r.ok) throw new Error("Claude: " + (j.error?.message || r.status));
+    return (j.data || []).map((m: any) => ({ id: m.id, nome: m.display_name || m.id }));
+  }
+  const r = await fetch("https://api.openai.com/v1/models", { headers: { Authorization: "Bearer " + chave } });
+  const j = await r.json(); if (!r.ok) throw new Error("OpenAI: " + (j.error?.message || r.status));
+  return (j.data || []).map((m: any) => m.id).filter((id: string) => /^(gpt-|o\d|chatgpt)/.test(id) && !/audio|realtime|tts|transcribe|image|search|instruct/.test(id)).sort().reverse().map((id: string) => ({ id, nome: id }));
+}
+
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
@@ -296,6 +318,13 @@ Deno.serve(async req => {
     const { data: cfg } = await adm.from("config_segredos").select("chave,valor").in("chave", ["ia_provedor", "ia_modelo", "ia_chave"]);
     const C = Object.fromEntries((cfg || []).map((x: any) => [x.chave, x.valor]));
     const b = await req.json();
+    if (b.acao === "modelos") {
+      const { data: adm2 } = await sbU.rpc("is_admin"); if (!adm2) return resp({ erro: "Só o administrador" }, 403);
+      const prov = b.provedor || C.ia_provedor || "gemini";
+      const chave = (b.chave || "").trim() || (prov === (C.ia_provedor || "gemini") ? C.ia_chave : "");
+      if (!chave) return resp({ erro: "Cole a chave deste provedor para ver os modelos." }, 400);
+      return resp({ modelos: await listarModelos(prov, chave), padrao: PADRAO[prov] });
+    }
     if (b.acao === "testar") {
       if (!C.ia_chave) return resp({ erro: "Nenhuma chave configurada." }, 400);
     } else if (!C.ia_chave) return resp({ erro: "A IA ainda não foi configurada. Um administrador precisa colocar a chave em Perfil → Inteligência artificial." }, 400);

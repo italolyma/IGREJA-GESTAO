@@ -2686,6 +2686,13 @@ function ConfigIA() {
   const [st, setSt] = useState(null);
   const [f, setF] = useState({ provedor: "gemini", modelo: "", chave: "" });
   const [busy, setBusy] = useState(""); const [teste, setTeste] = useState("");
+  const [mods, setMods] = useState({}); const [outro, setOutro] = useState(false);
+  async function carregarModelos(prov = f.provedor, chave = f.chave) {
+    setMods({ busy: true });
+    try { const r = await fnIA({ acao: "modelos", provedor: prov, chave }); setMods({ lista: r.modelos, padrao: r.padrao }); }
+    catch (e) { setMods({ erro: e.message }); }
+  }
+  useEffect(() => { if (st?.configurado && st.provedor === f.provedor) carregarModelos(f.provedor, ""); else setMods({}); setOutro(false); }, [f.provedor, st?.configurado]);
   const carregar = async () => { const { data } = await sb.rpc("ia_status"); setSt(data || {}); if (data?.provedor) setF(x => ({ ...x, provedor: data.provedor, modelo: data.modelo || "" })); };
   useEffect(() => { carregar(); }, []);
   async function salvar(e) {
@@ -2704,7 +2711,15 @@ function ConfigIA() {
       <label>Provedor</label><select value=${f.provedor} onChange=${e => setF({ ...f, provedor: e.target.value, modelo: "" })}>${Object.entries(IA_PROV).map(([k, v]) => html`<option value=${k}>${v.nome}</option>`)}</select>
       <label>Chave da API ${st?.configurado ? html`<span class="opc">(deixe em branco para manter a atual)</span>` : ""}</label>
       <input type="password" autocomplete="off" value=${f.chave} onInput=${e => setF({ ...f, chave: e.target.value })} placeholder=${"Cole aqui — pegue em " + P.onde} />
-      <label>Modelo <span class="opc">(opcional)</span></label><input value=${f.modelo} onInput=${e => setF({ ...f, modelo: e.target.value })} placeholder=${"Padrão: " + P.modelo} />
+      <label>Modelo</label>
+      ${mods.lista && !outro ? html`<select value=${f.modelo} onChange=${e => e.target.value === "__outro" ? setOutro(true) : setF({ ...f, modelo: e.target.value })}>
+          <option value="">Padrão (${mods.padrao || P.modelo})</option>
+          ${f.modelo && !mods.lista.some(m => m.id === f.modelo) && html`<option value=${f.modelo}>${f.modelo}</option>`}
+          ${mods.lista.map(m => html`<option key=${m.id} value=${m.id}>${m.nome}${m.nome !== m.id ? " — " + m.id : ""}</option>`)}
+          <option value="__outro">Outro (digitar)…</option></select>`
+        : html`<input value=${f.modelo} onInput=${e => setF({ ...f, modelo: e.target.value })} placeholder=${"Padrão: " + P.modelo} />`}
+      <div class="row" style="gap:8px;margin-top:4px;align-items:center"><button type="button" class="lnk" onClick=${() => { setOutro(false); carregarModelos(); }}>${mods.busy ? "carregando modelos…" : mods.lista ? "atualizar lista de modelos" : "ver modelos disponíveis"}</button>
+        ${mods.erro && html`<span style="color:var(--err);font-size:12.5px">${mods.erro}</span>`}</div>
       <div class="dica" style="margin-top:6px">A chave fica guardada no servidor. Ninguém consegue ler de volta pelo app — aparecem só os 4 últimos dígitos.</div>
       <div class="row" style="gap:8px;margin-top:12px"><button class="btn" disabled=${!!busy}>${busy === "Salvando…" ? busy : "Salvar"}</button>
         ${st?.configurado && html`<button type="button" class="btn sec" disabled=${!!busy} onClick=${testar}>${busy === "Testando…" ? busy : "Testar"}</button>`}</div>
