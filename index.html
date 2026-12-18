@@ -963,6 +963,7 @@ function Inicio({ go }) {
     <div class="hello"><span>Olá,</span><b>${a.me.nome.split(" ")[0] || "bem-vindo"}</b></div>
     <div class="mut" style="margin-left:2px">${fmtDia(new Date())}</div>
     <div style="margin-top:10px"><${InstalarApp} banner /></div>
+    <${AcoesIAPendentes} />
     ${p0 ? html`<div class="feat" onClick=${() => a.abrirEvento(p0.id)}>
         <div class="fd"><b>${d0.getDate()}</b><span>${d0.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</span></div>
         <div class="lb">Próximo · ${quando}</div><div class="tt">${p0.titulo}</div>
@@ -2854,6 +2855,51 @@ function InstalarApp({ banner }) {
   </div>`;
 }
 
+// ===== IA externa (MCP) e ações da IA esperando confirmação =====
+function ConectarMCP() {
+  const a = useApp();
+  const [lista, setLista] = useState([]); const [nome, setNome] = useState(""); const [novo, setNovo] = useState(null);
+  const carregar = async () => { const { data } = await sb.from("mcp_tokens").select("id,nome,final,criado_em,ultimo_uso,revogado").eq("user_id", a.uid).eq("revogado", false).order("criado_em"); setLista(data || []); };
+  useEffect(() => { carregar(); }, []);
+  async function criar(e) { e.preventDefault(); const { data, error } = await sb.rpc("mcp_criar_token", { p_nome: nome.trim() || "Claude" }); if (error) return a.notify(error.message, true); setNovo(SUPABASE_URL + "/functions/v1/mcp/" + data); setNome(""); carregar(); }
+  async function revogar(t) { if (!confirm(`Desconectar "${t.nome}"? A IA externa perde o acesso na hora.`)) return; const { error } = await sb.rpc("mcp_revogar_token", { p_id: t.id }); if (error) return a.notify(error.message, true); carregar(); }
+  const quando = t => t ? new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "nunca";
+  return html`<div class="card"><h3>Conectar IA externa (MCP)</h3>
+    <div class="mut" style="margin-bottom:8px">Liga o Claude, o ChatGPT ou outro agente ao sistema, com as mesmas regras do assistente: age com o seu acesso, respeita "O que a IA pode fazer" e o que altera dados fica esperando você confirmar aqui no app.</div>
+    ${novo && html`<div class="card" style="background:#fffaf0;border:1px solid #f0d28a;padding:10px">
+      <b>Endereço da conexão</b> <span class="mut">— aparece só agora; guarde em lugar seguro (é como uma senha)</span>
+      <input readonly value=${novo} onFocus=${e => e.target.select()} style="font-size:11.5px;margin-top:6px" />
+      <div class="row" style="gap:8px;margin-top:6px"><button class="btn sm" onClick=${async () => { try { await navigator.clipboard.writeText(novo); a.notify("Copiado"); } catch (e) { prompt("Copie:", novo); } }}>Copiar</button><button class="lnk" onClick=${() => setNovo(null)}>já guardei</button></div>
+      <div style="font-size:13px;margin-top:8px"><b>Claude</b> (claude.ai ou app): Configurações → Conectores → <i>Adicionar conector personalizado</i> → cole o endereço.<br />
+        <b>ChatGPT</b>: Configurações → Conectores (modo desenvolvedor) → <i>Criar</i> → cole o endereço, sem autenticação.<br />
+        <b>Claude Code / outros</b>: servidor MCP "Streamable HTTP" com esse endereço.</div></div>`}
+    ${lista.map(t => html`<div class="row between" key=${t.id} style="padding:6px 0;border-top:1px solid var(--borda)"><div><b>${t.nome}</b> <span class="mut">••••${t.final}</span><div class="mut" style="font-size:12px">último uso: ${quando(t.ultimo_uso)}</div></div>
+      <button class="lnk del" onClick=${() => revogar(t)}>desconectar</button></div>`)}
+    <form class="row" style="gap:6px;margin-top:8px" onSubmit=${criar}><input value=${nome} onInput=${e => setNome(e.target.value)} placeholder="Nome (ex.: Claude do Italo)" /><button class="btn sm">Gerar conexão</button></form>
+  </div>`;
+}
+function AcoesIAPendentes() {
+  const a = useApp();
+  const [lotes, setLotes] = useState([]); const [busy, setBusy] = useState("");
+  const carregar = useCallback(async () => {
+    const { data } = await sb.from("ia_pendencias").select("id,lote,ordem,resumo,created_at").eq("user_id", a.uid).eq("status", "pendente").gte("created_at", new Date(Date.now() - 30 * 60e3).toISOString()).order("created_at").order("ordem");
+    const g = {}; (data || []).forEach(x => { (g[x.lote] = g[x.lote] || []).push(x); }); setLotes(Object.entries(g));
+  }, [a.uid]);
+  useEffect(() => { carregar(); const t = setInterval(carregar, 20000); return () => clearInterval(t); }, [carregar]);
+  if (!a.isLider || !lotes.length) return null;
+  async function decidir(lote, acao) {
+    setBusy(lote);
+    try { const r = await fnIA({ acao, lote }); a.notify(acao === "confirmar" ? ((r.acoes || []).join("; ") || "Feito") + (r.falhas?.length ? " · ⚠ " + r.falhas.join("; ") : "") : "Cancelado", !!r.falhas?.length); if (acao === "confirmar") a.load(); }
+    catch (e) { a.notify(e.message, true); }
+    setBusy(""); carregar();
+  }
+  return html`<div class="card" style="border:1px solid #f0d28a;background:#fffaf0"><h3>✨ Ações da IA para confirmar</h3>
+    ${lotes.map(([lote, l]) => html`<div key=${lote} style="padding:6px 0;border-top:1px solid #efe2bf">
+      ${l.map(x => html`<div key=${x.id} style="font-size:14px">• ${x.resumo}</div>`)}
+      <div class="row" style="gap:6px;margin-top:6px"><button class="btn sm ok" disabled=${busy === lote} onClick=${() => decidir(lote, "confirmar")}>✓ Confirmar</button><button class="btn sm sec" disabled=${busy === lote} onClick=${() => decidir(lote, "cancelar")}>Cancelar</button></div></div>`)}
+    <div class="mut" style="font-size:12px;margin-top:4px">Pedidos feitos pela IA externa (MCP). Expiram em 30 minutos.</div></div>`;
+}
+
 function Perfil() {
   const a = useApp();
   const [f, setF] = useState({ nome: a.me.nome, telefone: a.me.telefone || "" });
@@ -2873,6 +2919,7 @@ function Perfil() {
     <${InstalarApp} />
     ${a.isAdmin && html`<${ConfigIA} />`}
     ${a.isAdmin && html`<${RegrasIA} />`}
+    ${a.isLider && html`<${ConectarMCP} />`}
     ${a.isAdmin && html`<${Dispositivos} />`}
     ${window.iasdDispositivo && window.iasdDispositivo.atualizarPrograma && html`<${ProgramaVersao} />`}
     <button class="btn err" style="width:100%" onClick=${() => sb.auth.signOut()}>Sair</button>
