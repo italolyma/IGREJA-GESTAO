@@ -510,6 +510,8 @@ table.esc .mais{color:#c9b98f;font-weight:700}
 .iam{flex:1;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
 .iab{max-width:88%;padding:8px 11px;border-radius:12px;font-size:14px;line-height:1.4}.iab.user{align-self:flex-end;background:#1b2a4a;color:#fff}.iab.assistant{align-self:flex-start;background:#f1ede4}.iab.erro{background:#fde8e8;color:#9b1c1c}
 .iatx{white-space:pre-wrap;word-break:break-word}.iaarq{font-size:12px;opacity:.85;margin-bottom:3px}.iaac{margin-top:6px;font-size:12px;color:#1e7a46;border-top:1px solid #ddd5c4;padding-top:5px}
+.seg.mini button{padding:4px 8px;font-size:11.5px}
+.iapend{margin-top:8px;padding:8px 10px;background:#fff;border:1px solid #e3d9c2;border-radius:10px;font-size:13px}
 .iasug{display:flex;flex-direction:column;gap:6px;margin-top:10px}.iasug button{text-align:left;border:1px solid var(--borda);background:#fff;border-radius:10px;padding:8px 10px;cursor:pointer;font-size:13px}
 .iachips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 10px;font-size:12px}.iachips span{background:#f1ede4;border-radius:8px;padding:2px 4px 2px 8px}
 .iaf{display:flex;gap:6px;align-items:flex-end;padding:8px;border-top:1px solid var(--borda)}.iaf textarea{flex:1;resize:none;min-height:38px;max-height:120px;margin:0}.iaf .btn{width:auto}
@@ -2681,6 +2683,37 @@ const IA_PROV = { gemini: { nome: "Gemini (Google)", modelo: "gemini-3.5-flash-l
 const fnIA = async body => { const { data, error } = await sb.functions.invoke("assistente", { body });
   if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.erro) m = j.erro; } catch (e) {} throw new Error(m); }
   if (data && data.erro) throw new Error(data.erro); return data; };
+const IA_FERR = [
+  ["Consultar", [["listar_eventos", "Ver a lista de cultos"], ["ver_programa", "Ver o programa de um culto"], ["ver_escala", "Ver a escala do mês"]]],
+  ["Programação", [["criar_evento", "Criar culto/evento"], ["adicionar_partes", "Adicionar partes"], ["editar_parte", "Alterar parte"], ["adicionar_subitens", "Pôr hinos/vídeos nas partes"], ["ajustar_horarios", "Mudar horários em bloco"], ["definir_equipe", "Equipe do dia"]]],
+  ["Apagar", [["remover_parte", "Remover parte"], ["remover_subitem", "Tirar hino/vídeo"]]],
+  ["Escala", [["escalar", "Escalar pessoa"], ["tirar_da_escala", "Tirar da escala"], ["preencher_escala", "Preencher automático"], ["cadastrar_voluntario", "Cadastrar quem serve"], ["bloquear_dias", "Bloquear dias de alguém"]]],
+];
+const IA_LEIT = ["listar_eventos", "ver_programa", "ver_escala"];
+function RegrasIA() {
+  const a = useApp();
+  const [cfg, setCfg] = useState(null); const [log, setLog] = useState(null);
+  useEffect(() => { sb.from("config_ia").select("*").eq("id", 1).maybeSingle().then(({ data }) => setCfg(data || { ferramentas: {}, limite_dia: 60 })); }, []);
+  const pol = n => (cfg.ferramentas || {})[n] || (IA_LEIT.includes(n) ? "livre" : "confirmar");
+  async function salvar(novo) { setCfg(novo); const { error } = await sb.from("config_ia").update({ ferramentas: novo.ferramentas, limite_dia: novo.limite_dia, atualizado_em: new Date().toISOString() }).eq("id", 1); if (error) a.notify(error.message, true); }
+  const setPol = (n, v) => salvar({ ...cfg, ferramentas: { ...cfg.ferramentas, [n]: v } });
+  const verLog = async () => { const { data } = await sb.from("ia_log").select("*").order("created_at", { ascending: false }).limit(60); setLog(data || []); };
+  if (!cfg) return null;
+  return html`<div class="card"><h3>O que a IA pode fazer</h3>
+    <div class="mut" style="margin-bottom:8px">Vale para todos. <b>Livre</b>: faz na hora. <b>Confirmar</b>: a IA só prepara e a pessoa aperta "Confirmar". <b>Bloqueado</b>: a IA não faz. A IA sempre age com as permissões de quem está usando — um líder não consegue, pela IA, nada que não consiga pelo app.</div>
+    ${IA_FERR.map(([grupo, l]) => html`<div key=${grupo} style="margin-top:8px"><div class="mut" style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px">${grupo}</div>
+      ${l.map(([n, rot]) => html`<div class="row between" key=${n} style="padding:5px 0;border-bottom:1px solid var(--borda);gap:8px"><span style="font-size:14px">${rot}</span>
+        <div class="seg mini" style="margin:0">${["livre", "confirmar", "bloqueado"].map(v => html`<button type="button" key=${v} class=${pol(n) === v ? "on" : ""} onClick=${() => setPol(n, v)}>${v === "livre" ? "Livre" : v === "confirmar" ? "Confirmar" : "Bloqueado"}</button>`)}</div></div>`)}</div>`)}
+    <label style="margin-top:12px">Limite de mensagens por pessoa por dia</label>
+    <input type="number" min="1" max="1000" value=${cfg.limite_dia} onChange=${e => salvar({ ...cfg, limite_dia: Math.max(1, +e.target.value || 60) })} style="max-width:120px" />
+    <div style="margin-top:12px">${log === null ? html`<button class="lnk" onClick=${verLog}>ver histórico do que a IA fez</button>` : html`<h3 style="margin-top:6px">Histórico</h3>
+      ${log.length === 0 && html`<div class="mut">Nada ainda.</div>`}
+      ${log.map(x => html`<div key=${x.id} style="padding:6px 0;border-top:1px solid var(--borda);font-size:13px">
+        <div class="mut" style="font-size:11.5px">${new Date(x.created_at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} · ${a.nome(x.user_id)} · ${x.modelo}</div>
+        <div><b>${x.pergunta}</b></div>${x.ferramentas && x.ferramentas.length > 0 && html`<div class="mut">${x.ferramentas.map(f => f.ferramenta + (f.politica ? " (" + f.politica + ")" : "")).join(", ")}</div>`}
+        ${x.erro && html`<div style="color:var(--err)">⚠ ${x.erro}</div>`}</div>`)}`}</div>
+  </div>`;
+}
 function ConfigIA() {
   const a = useApp();
   const [st, setSt] = useState(null);
@@ -2743,9 +2776,19 @@ function Assistente() {
       const arquivos = await Promise.all(arqs.map(async x => ({ nome: x.nome, tipo: x.tipo, base64: await lerBase64(x.file) })));
       setArqs([]);
       const r = await fnIA({ mensagens: lista.map(m => ({ role: m.role, text: m.text })), arquivos });
-      setMsgs(m => [...m, { role: "assistant", text: r.texto || "(sem resposta)", acoes: r.acoes }]);
+      setMsgs(m => [...m, { role: "assistant", text: r.texto || "(sem resposta)", acoes: r.acoes, pend: r.pendentes }]);
       if (r.acoes && r.acoes.length) a.load();
     } catch (e) { setMsgs(m => [...m, { role: "assistant", text: "⚠ " + e.message, erro: true }]); }
+    setBusy(false);
+  }
+  async function decidir(k, acao) {
+    const m = msgs[k]; setBusy(true);
+    try {
+      const r = await fnIA({ acao, lote: m.pend.lote });
+      setMsgs(l => l.map((x, i) => i === k ? { ...x, pend: { ...x.pend, estado: acao === "confirmar" ? "feito" : "cancelado", falhas: r.falhas } } : x)
+        .concat(acao === "confirmar" ? [{ role: "assistant", text: (r.acoes || []).length ? "Pronto! " + r.acoes.join("; ") + "." : "Nada foi alterado.", acoes: [] }] : []));
+      if (acao === "confirmar") a.load();
+    } catch (e) { setMsgs(l => [...l, { role: "assistant", text: "⚠ " + e.message, erro: true }]); }
     setBusy(false);
   }
   function anexar(fs) {
@@ -2765,7 +2808,11 @@ function Assistente() {
         ${msgs.map((m, k) => html`<div key=${k} class=${"iab " + m.role + (m.erro ? " erro" : "")}>
           ${m.arqs && m.arqs.length > 0 && html`<div class="iaarq">📎 ${m.arqs.join(", ")}</div>`}
           <div class="iatx">${m.text}</div>
-          ${m.acoes && m.acoes.length > 0 && html`<div class="iaac">${m.acoes.map((x, i) => html`<div key=${i}>✓ ${x}</div>`)}</div>`}</div>`)}
+          ${m.acoes && m.acoes.length > 0 && html`<div class="iaac">${m.acoes.map((x, i) => html`<div key=${i}>✓ ${x}</div>`)}</div>`}
+          ${m.pend && html`<div class="iapend"><div style="font-weight:700;margin-bottom:4px">${m.pend.estado === "feito" ? "✓ Feito" : m.pend.estado === "cancelado" ? "Cancelado" : "Para confirmar:"}</div>
+            ${m.pend.itens.map((x, i) => html`<div key=${i}>• ${x}</div>`)}
+            ${m.pend.falhas && m.pend.falhas.length > 0 && html`<div style="color:var(--err);margin-top:4px">${m.pend.falhas.map(x => html`<div>⚠ ${x}</div>`)}</div>`}
+            ${!m.pend.estado && html`<div class="row" style="gap:6px;margin-top:8px"><button class="btn sm ok" disabled=${busy} onClick=${() => decidir(k, "confirmar")}>✓ Confirmar</button><button class="btn sm sec" disabled=${busy} onClick=${() => decidir(k, "cancelar")}>Cancelar</button></div>`}</div>`}</div>`)}
         ${busy && html`<div class="iab assistant"><span class="iadots"><i></i><i></i><i></i></span></div>`}
         <div ref=${fimRef}></div>
       </div>
@@ -2825,6 +2872,7 @@ function Perfil() {
     ${apar && html`<${AparenciaForm} onClose=${() => setApar(false)} />`}
     <${InstalarApp} />
     ${a.isAdmin && html`<${ConfigIA} />`}
+    ${a.isAdmin && html`<${RegrasIA} />`}
     ${a.isAdmin && html`<${Dispositivos} />`}
     ${window.iasdDispositivo && window.iasdDispositivo.atualizarPrograma && html`<${ProgramaVersao} />`}
     <button class="btn err" style="width:100%" onClick=${() => sb.auth.signOut()}>Sair</button>
