@@ -2,7 +2,14 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="IASD Central">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f6f4ef">
 <title>Igreja — Gestão</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -473,7 +480,7 @@ details.mais summary::-webkit-details-marker{display:none}
 
 /* escala do mês */
 .escbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}.escbar .btn{width:auto}
-.escw{overflow:auto;max-height:70vh;border:1px solid var(--borda);border-radius:12px;background:#fff}
+.escw{overflow:auto;max-height:72vh;width:min(96vw,1400px);margin-left:calc(50% - min(48vw,700px));border:1px solid var(--borda);border-radius:12px;background:#fff}
 table.esc{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100%}
 table.esc th,table.esc td{border-bottom:1px solid var(--borda);border-right:1px solid var(--borda);padding:6px 7px;text-align:left;vertical-align:top}
 table.esc thead th{position:sticky;top:0;background:#1b2a4a;color:#fff;font-size:10.5px;letter-spacing:.3px;z-index:2;min-width:96px}
@@ -483,6 +490,8 @@ table.esc td.na{color:#cfc8b8;text-align:center;background:#faf8f3}
 table.esc td.cel{cursor:pointer}table.esc td.cel:hover{background:#fbf6ea}table.esc td.vaz{background:#fffaf0}table.esc td.trc{background:#fff1ec}
 table.esc .nm{white-space:nowrap;font-weight:600;color:#1b2a4a}.nm.confirmado{color:#1e7a46}.nm.troca{color:#c2410c}
 table.esc .mais{color:#c9b98f;font-weight:700}
+.card.inst.ban{border:1px solid #d9c690;background:#fffaf0}
+.card.aviso{background:#fff8e6;border:1px solid #f0d28a;font-size:13px}
 .bdg{background:#c2410c;color:#fff;border-radius:9px;padding:0 6px;font-size:11px}
 .pss{display:flex;justify-content:space-between;width:100%;padding:11px 12px;border:1px solid var(--borda);border-radius:10px;background:#fff;margin-bottom:6px;font-weight:600;cursor:pointer;text-align:left}
 .pss:hover{border-color:#1b2a4a}.pss.ruim{opacity:.55}
@@ -493,6 +502,20 @@ table.esc .mais{color:#c9b98f;font-weight:700}
 .mcd:disabled{opacity:.35;cursor:default}.mcd.blq{background:#dc2626;color:#fff;border-color:#dc2626}.mcd.hj{outline:2px solid #c9a227}
 .mcd.esc::after{content:"";position:absolute;bottom:4px;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#1b2a4a}.mcd.blq.esc::after{background:#fff}
 .escv.confirmado{border-left:4px solid #1e7a46}.escv.troca{border-left:4px solid #c2410c}.ok-t{color:#1e7a46;font-weight:700;font-size:13px}.trc-t{color:#c2410c;font-weight:700;font-size:13px}
+
+/* assistente de IA */
+.iafab{position:fixed;right:16px;bottom:78px;z-index:40;display:flex;align-items:center;gap:6px;background:#1b2a4a;color:#fff;border:0;border-radius:24px;padding:11px 16px;font-weight:700;box-shadow:0 6px 20px rgba(27,42,74,.3);cursor:pointer;font-size:14px}
+.iap{position:fixed;right:16px;bottom:78px;z-index:60;width:min(420px,calc(100vw - 20px));height:min(620px,calc(100vh - 110px));background:#fff;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.25);display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--borda)}
+.iah{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--borda);background:#f6f2e9}
+.iam{flex:1;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.iab{max-width:88%;padding:8px 11px;border-radius:12px;font-size:14px;line-height:1.4}.iab.user{align-self:flex-end;background:#1b2a4a;color:#fff}.iab.assistant{align-self:flex-start;background:#f1ede4}.iab.erro{background:#fde8e8;color:#9b1c1c}
+.iatx{white-space:pre-wrap;word-break:break-word}.iaarq{font-size:12px;opacity:.85;margin-bottom:3px}.iaac{margin-top:6px;font-size:12px;color:#1e7a46;border-top:1px solid #ddd5c4;padding-top:5px}
+.iasug{display:flex;flex-direction:column;gap:6px;margin-top:10px}.iasug button{text-align:left;border:1px solid var(--borda);background:#fff;border-radius:10px;padding:8px 10px;cursor:pointer;font-size:13px}
+.iachips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 10px;font-size:12px}.iachips span{background:#f1ede4;border-radius:8px;padding:2px 4px 2px 8px}
+.iaf{display:flex;gap:6px;align-items:flex-end;padding:8px;border-top:1px solid var(--borda)}.iaf textarea{flex:1;resize:none;min-height:38px;max-height:120px;margin:0}.iaf .btn{width:auto}
+.iadots i{display:inline-block;width:6px;height:6px;margin:0 2px;border-radius:50%;background:#999;animation:iad 1s infinite}.iadots i:nth-child(2){animation-delay:.15s}.iadots i:nth-child(3){animation-delay:.3s}
+@keyframes iad{0%,80%,100%{opacity:.3}40%{opacity:1}}
+@media (max-width:600px){.iap{right:0;left:0;bottom:0;width:100%;height:100%;border-radius:0}.iafab span{display:none}.iafab{padding:12px 14px}}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
@@ -895,6 +918,7 @@ function Main({ uid }) {
     ${ev && html`<${EventoDetalhe} ev=${ev} onClose=${() => setEventoAberto(null)} />`}
     ${pEv && html`<${PainelMidia} ev=${pEv} onClose=${() => { setPainelEv(null); if (tab === "painel") go("inicio"); }} />`}
     ${printEv && ctx.eventos.find(e => e.id === printEv) && html`<${PrintView} ev=${ctx.eventos.find(e => e.id === printEv)} onClose=${() => setPrintEv(null)} />`}
+    ${!pEv && !printEv && !window.iasdDispositivo && html`<${Assistente} />`}
     <${Toast} msg=${toast} />
   </${Ctx.Provider}>`;
 }
@@ -915,6 +939,7 @@ function Inicio({ go }) {
   return html`
     <div class="hello"><span>Olá,</span><b>${a.me.nome.split(" ")[0] || "bem-vindo"}</b></div>
     <div class="mut" style="margin-left:2px">${fmtDia(new Date())}</div>
+    <div style="margin-top:10px"><${InstalarApp} banner /></div>
     ${p0 ? html`<div class="feat" onClick=${() => a.abrirEvento(p0.id)}>
         <div class="fd"><b>${d0.getDate()}</b><span>${d0.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "")}</span></div>
         <div class="lb">Próximo · ${quando}</div><div class="tt">${p0.titulo}</div>
@@ -2160,6 +2185,7 @@ function EscalaMes() {
   const [cel, setCel] = useState(null); // célula aberta para escolher pessoa
   const [volAberto, setVolAberto] = useState(null);
   const [busy, setBusy] = useState("");
+  const [avisos, setAvisos] = useState([]);
   const ini = new Date(mes.getFullYear(), mes.getMonth(), 1), fim = new Date(mes.getFullYear(), mes.getMonth() + 1, 1);
   const carregar = useCallback(async () => {
     const q = await Promise.all([
@@ -2175,7 +2201,7 @@ function EscalaMes() {
     if (error) return a.notify(error.message, true);
     setD({ funcoes, vols, vf, bloq, eventos, celulas });
   }, [mes]);
-  useEffect(() => { setD(null); carregar(); }, [carregar]);
+  useEffect(() => { setD(null); setAvisos([]); carregar(); }, [carregar]);
   useEffect(() => { // quem confirma ou pede troca pelo link aparece na hora
     let t; const ch = sb.channel("escala").on("postgres_changes", { event: "*", schema: "public", table: "escala_celulas" }, () => { clearTimeout(t); t = setTimeout(carregar, 500); }).subscribe();
     return () => { clearTimeout(t); sb.removeChannel(ch); };
@@ -2211,7 +2237,7 @@ function EscalaMes() {
           const ja = noEvento(ev.id);
           let cands = D.vols.filter(v => v.ativo && podeFazer(v.id, f.id) && !bloqueado(v.id, dia) && !ja.has(v.id));
           if (f.mensal && mensal[f.id]) cands = cands.filter(v => v.id === mensal[f.id]);
-          if (!cands.length) { avisos.push(`${DSEM[new Date(ev.inicio).getDay()]} ${dmy(dia)} · ${f.nome}`); break; }
+          if (!cands.length) { avisos.push({ f: f.nome, dia: `${DSEM[new Date(ev.inicio).getDay()]} ${dmy(dia)}`, ninguem: !D.vols.some(v => v.ativo && podeFazer(v.id, f.id)) }); break; }
           cands.sort((x, y) => (cont[x.id] || 0) - (cont[y.id] || 0) || (ultimo[x.id] || "").localeCompare(ultimo[y.id] || "") || Math.random() - .5);
           const v = cands[0];
           if (f.mensal) mensal[f.id] = v.id;
@@ -2223,7 +2249,7 @@ function EscalaMes() {
     if (novos.length) { const { error } = await sb.from("escala_celulas").insert(novos); if (error) { setBusy(""); return a.notify(error.message, true); } }
     setBusy(""); await carregar();
     a.notify(novos.length ? `${novos.length} lugares preenchidos` + (avisos.length ? ` · ${avisos.length} sem ninguém disponível` : "") : avisos.length ? "Ninguém disponível para os lugares vazios" : "A escala já está completa");
-    if (avisos.length) setTimeout(() => alert("Sem ninguém disponível (cadastre mais pessoas na função ou veja os bloqueios):\n\n" + avisos.join("\n")), 300);
+    setAvisos(avisos);
   }
   async function limpar() {
     if (!confirm(`Apagar toda a escala de ${titulo}? (os cultos continuam)`)) return;
@@ -2289,6 +2315,8 @@ function EscalaMes() {
           <button class="lnk del" onClick=${limpar}>limpar mês</button>
         </div>
         <div class="dica" style="margin:6px 0 10px">Toque num quadro para escolher a pessoa. "Preencher automático" só completa os vazios, revezando e respeitando os dias bloqueados. "Publicar" coloca os nomes na equipe de cada culto (sai no PDF).</div>`}
+        ${avisos.length > 0 && html`<div class="card aviso"><div class="row between"><b>Ficaram lugares vazios</b><button class="ib" onClick=${() => setAvisos([])}>✕</button></div>
+          ${[...new Set(avisos.map(x => x.f))].map(fn => { const l = avisos.filter(x => x.f === fn); return html`<div key=${fn} style="margin-top:4px"><b>${fn}</b>: ${l[0].ninguem ? "ninguém cadastrado nesta função — marque quem faz em Pessoas" : "sem ninguém livre em " + l.map(x => x.dia).join(", ")}</div>`; })}</div>`}
         <div class="escw"><table class="esc">
           <thead><tr><th class="stk">Culto</th>${funcoes.map(f => html`<th key=${f.id}>${f.nome}</th>`)}</tr></thead>
           <tbody>${D.eventos.map(ev => { const dia = diaDe(ev.inicio); const d = new Date(ev.inicio); return html`<tr key=${ev.id}>
@@ -2352,8 +2380,8 @@ function CriarCultosMes({ mes, onFeito, compacto }) {
     <div class="mut" style="margin-bottom:8px">Marque os cultos fixos da semana. Os dias que já têm evento ficam como estão.</div>
     ${pad.map((p, k) => html`<div class="row" key=${k} style="gap:6px;margin-bottom:6px;align-items:center">
       <input type="checkbox" checked=${p.on} onChange=${e => set(k, "on", e.target.checked)} style="width:auto" />
-      <select style="width:auto" value=${p.dia} onChange=${e => set(k, "dia", +e.target.value)}>${DSEM.map((d, i) => html`<option value=${i}>${d}</option>`)}</select>
-      <input type="time" style="width:auto" value=${p.hora} onInput=${e => set(k, "hora", e.target.value)} />
+      <select style="width:78px;flex:none" value=${p.dia} onChange=${e => set(k, "dia", +e.target.value)}>${DSEM.map((d, i) => html`<option value=${i}>${d}</option>`)}</select>
+      <input type="time" style="width:108px;flex:none" value=${p.hora} onInput=${e => set(k, "hora", e.target.value)} />
       <input value=${p.titulo} onInput=${e => set(k, "titulo", e.target.value)} />
     </div>`)}
     <button class="lnk" onClick=${() => setPad([...pad, { on: true, dia: 5, hora: "19:30", titulo: "Culto", chegada: "" }])}>+ outro culto fixo</button>
@@ -2582,6 +2610,122 @@ function MinisterioForm({ m, onClose }) {
 }
 
 /* ---------- perfil ---------- */
+/* ---------- inteligência artificial: configuração (admin) e assistente (líderes) ---------- */
+const IA_PROV = { gemini: { nome: "Gemini (Google)", modelo: "gemini-2.5-flash", onde: "aistudio.google.com → Get API key" }, anthropic: { nome: "Claude (Anthropic)", modelo: "claude-sonnet-5-5", onde: "console.anthropic.com → API Keys" }, openai: { nome: "OpenAI (ChatGPT)", modelo: "gpt-4.1-mini", onde: "platform.openai.com → API keys" } };
+const fnIA = async body => { const { data, error } = await sb.functions.invoke("assistente", { body });
+  if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.erro) m = j.erro; } catch (e) {} throw new Error(m); }
+  if (data && data.erro) throw new Error(data.erro); return data; };
+function ConfigIA() {
+  const a = useApp();
+  const [st, setSt] = useState(null);
+  const [f, setF] = useState({ provedor: "gemini", modelo: "", chave: "" });
+  const [busy, setBusy] = useState(""); const [teste, setTeste] = useState("");
+  const carregar = async () => { const { data } = await sb.rpc("ia_status"); setSt(data || {}); if (data?.provedor) setF(x => ({ ...x, provedor: data.provedor, modelo: data.modelo || "" })); };
+  useEffect(() => { carregar(); }, []);
+  async function salvar(e) {
+    e.preventDefault(); setBusy("Salvando…"); setTeste("");
+    const { error } = await sb.rpc("ia_definir", { p_provedor: f.provedor, p_modelo: f.modelo, p_chave: f.chave });
+    setBusy(""); if (error) return a.notify(error.message, true);
+    setF({ ...f, chave: "" }); a.notify("Configuração da IA salva"); await carregar(); testar();
+  }
+  async function testar() { setBusy("Testando…"); setTeste(""); try { const r = await fnIA({ acao: "testar" }); setTeste("✓ Funcionando (" + r.modelo + ")"); } catch (e) { setTeste("⚠ " + e.message); } setBusy(""); }
+  async function remover() { if (!confirm("Apagar a chave da IA? O assistente para de funcionar.")) return; const { error } = await sb.rpc("ia_remover"); if (error) return a.notify(error.message, true); setTeste(""); carregar(); }
+  const P = IA_PROV[f.provedor];
+  return html`<div class="card"><h3>Inteligência artificial</h3>
+    ${st && (st.configurado ? html`<div class="row between" style="margin-bottom:8px"><span>✓ <b>${IA_PROV[st.provedor]?.nome || st.provedor}</b> · chave ••••${st.final}</span><button class="lnk del" onClick=${remover}>apagar chave</button></div>`
+      : html`<div class="mut" style="margin-bottom:8px">Ainda sem chave. Com ela, os líderes ganham o assistente que monta programação e escala.</div>`)}
+    <form onSubmit=${salvar}>
+      <label>Provedor</label><select value=${f.provedor} onChange=${e => setF({ ...f, provedor: e.target.value, modelo: "" })}>${Object.entries(IA_PROV).map(([k, v]) => html`<option value=${k}>${v.nome}</option>`)}</select>
+      <label>Chave da API ${st?.configurado ? html`<span class="opc">(deixe em branco para manter a atual)</span>` : ""}</label>
+      <input type="password" autocomplete="off" value=${f.chave} onInput=${e => setF({ ...f, chave: e.target.value })} placeholder=${"Cole aqui — pegue em " + P.onde} />
+      <label>Modelo <span class="opc">(opcional)</span></label><input value=${f.modelo} onInput=${e => setF({ ...f, modelo: e.target.value })} placeholder=${"Padrão: " + P.modelo} />
+      <div class="dica" style="margin-top:6px">A chave fica guardada no servidor. Ninguém consegue ler de volta pelo app — aparecem só os 4 últimos dígitos.</div>
+      <div class="row" style="gap:8px;margin-top:12px"><button class="btn" disabled=${!!busy}>${busy === "Salvando…" ? busy : "Salvar"}</button>
+        ${st?.configurado && html`<button type="button" class="btn sec" disabled=${!!busy} onClick=${testar}>${busy === "Testando…" ? busy : "Testar"}</button>`}</div>
+      ${teste && html`<div style="margin-top:8px;font-weight:600;color:${teste[0] === "⚠" ? "var(--err)" : "var(--ok)"}">${teste}</div>`}
+    </form></div>`;
+}
+const lerBase64 = file => new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = erro; r.readAsDataURL(file); });
+function Assistente() {
+  const a = useApp();
+  const [aberto, setAberto] = useState(false);
+  const [msgs, setMsgs] = useState(() => { try { return JSON.parse(sessionStorage.getItem("iaMsgs") || "[]"); } catch (e) { return []; } });
+  const [txt, setTxt] = useState(""); const [arqs, setArqs] = useState([]); const [busy, setBusy] = useState(false);
+  const fimRef = useRef(null), fileRef = useRef(null);
+  useEffect(() => { try { sessionStorage.setItem("iaMsgs", JSON.stringify(msgs.slice(-30))); } catch (e) {} fimRef.current && fimRef.current.scrollIntoView({ block: "end" }); }, [msgs, aberto, busy]);
+  if (!a.isLider) return null;
+  async function enviar(texto) {
+    const t = (texto ?? txt).trim(); if ((!t && !arqs.length) || busy) return;
+    const nova = { role: "user", text: t || "Monte a programação a partir deste arquivo.", arqs: arqs.map(x => x.nome) };
+    const lista = [...msgs, nova]; setMsgs(lista); setTxt(""); setBusy(true);
+    try {
+      const arquivos = await Promise.all(arqs.map(async x => ({ nome: x.nome, tipo: x.tipo, base64: await lerBase64(x.file) })));
+      setArqs([]);
+      const r = await fnIA({ mensagens: lista.map(m => ({ role: m.role, text: m.text })), arquivos });
+      setMsgs(m => [...m, { role: "assistant", text: r.texto || "(sem resposta)", acoes: r.acoes }]);
+      if (r.acoes && r.acoes.length) a.load();
+    } catch (e) { setMsgs(m => [...m, { role: "assistant", text: "⚠ " + e.message, erro: true }]); }
+    setBusy(false);
+  }
+  function anexar(fs) {
+    const ok = [...fs].filter(f => /^(application\/pdf|image\/(png|jpeg|webp|gif))$/.test(f.type));
+    if (ok.length < fs.length) a.notify("Só PDF ou imagem (print, foto)", true);
+    if (ok.some(f => f.size > 8 * 1048576)) return a.notify("Arquivo maior que 8 MB", true);
+    setArqs([...arqs, ...ok.map(f => ({ file: f, nome: f.name, tipo: f.type }))].slice(0, 4));
+  }
+  const sugest = ["Monte o culto de sábado com base no último", "Analise a programação do próximo culto", "Preencha a escala do mês que vem", "Empurre tudo 5 minutos no próximo culto"];
+  return html`
+    ${!aberto && html`<button class="iafab" onClick=${() => setAberto(true)} title="Assistente de IA">✨<span>Assistente</span></button>`}
+    ${aberto && html`<div class="iap">
+      <div class="iah"><b>✨ Assistente</b><span class="row" style="gap:6px">${msgs.length > 0 && html`<button class="lnk" onClick=${() => setMsgs([])}>nova conversa</button>`}<button class="ib" onClick=${() => setAberto(false)}>✕</button></span></div>
+      <div class="iam" onDragOver=${e => e.preventDefault()} onDrop=${e => { e.preventDefault(); anexar(e.dataTransfer.files); }}>
+        ${msgs.length === 0 && html`<div class="mut" style="padding:6px 2px">Peça em linguagem normal — eu monto programação, escala e analiso o culto. Também dá para mandar o PDF ou o print da programação (📎).
+          <div class="iasug">${sugest.map(s => html`<button key=${s} onClick=${() => enviar(s)}>${s}</button>`)}</div></div>`}
+        ${msgs.map((m, k) => html`<div key=${k} class=${"iab " + m.role + (m.erro ? " erro" : "")}>
+          ${m.arqs && m.arqs.length > 0 && html`<div class="iaarq">📎 ${m.arqs.join(", ")}</div>`}
+          <div class="iatx">${m.text}</div>
+          ${m.acoes && m.acoes.length > 0 && html`<div class="iaac">${m.acoes.map((x, i) => html`<div key=${i}>✓ ${x}</div>`)}</div>`}</div>`)}
+        ${busy && html`<div class="iab assistant"><span class="iadots"><i></i><i></i><i></i></span></div>`}
+        <div ref=${fimRef}></div>
+      </div>
+      ${arqs.length > 0 && html`<div class="iachips">${arqs.map((x, i) => html`<span key=${i}>📎 ${x.nome} <button class="ib" onClick=${() => setArqs(arqs.filter((_, j) => j !== i))}>✕</button></span>`)}</div>`}
+      <form class="iaf" onSubmit=${e => { e.preventDefault(); enviar(); }}>
+        <input type="file" ref=${fileRef} accept="application/pdf,image/*" multiple style="display:none" onChange=${e => { anexar(e.target.files); e.target.value = ""; }} />
+        <button type="button" class="ib" title="Anexar PDF ou print" onClick=${() => fileRef.current.click()}>📎</button>
+        <textarea rows="1" value=${txt} placeholder="Escreva aqui…" onInput=${e => setTxt(e.target.value)} onPaste=${e => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length) { e.preventDefault(); anexar(fs); } }}
+          onKeyDown=${e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(); } }}></textarea>
+        <button class="btn sm" disabled=${busy}>Enviar</button>
+      </form>
+    </div>`}`;
+}
+
+// ===== app instalável (celular/computador) =====
+let pedidoInstalar = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); pedidoInstalar = e; dispatchEvent(new Event("podeInstalar")); });
+if ("serviceWorker" in navigator && !window.iasdDispositivo && location.protocol === "https:") addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+const instalado = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+const ehIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+function InstalarApp({ banner }) {
+  const [pode, setPode] = useState(!!pedidoInstalar); const [fechado, setFechado] = useState(() => { try { return localStorage.getItem("semBannerInstalar") === "1"; } catch (e) { return false; } });
+  const [ajuda, setAjuda] = useState(false);
+  useEffect(() => { const h = () => setPode(true); addEventListener("podeInstalar", h); return () => removeEventListener("podeInstalar", h); }, []);
+  if (window.iasdDispositivo || instalado()) return null;
+  const ios = ehIOS();
+  if (!pode && !ios && banner) return null;
+  if (banner && fechado) return null;
+  async function instalar() { if (pedidoInstalar) { pedidoInstalar.prompt(); const r = await pedidoInstalar.userChoice; if (r.outcome === "accepted") { pedidoInstalar = null; setPode(false); } } else setAjuda(true); }
+  const fechar = () => { try { localStorage.setItem("semBannerInstalar", "1"); } catch (e) {} setFechado(true); };
+  return html`<div class=${"card inst" + (banner ? " ban" : "")}>
+    <div class="row" style="gap:12px;align-items:center"><img src="icons/icon-192.png" alt="" style="width:44px;height:44px;border-radius:10px" />
+      <div style="flex:1"><b>Instalar o app no celular</b><div class="mut" style="font-size:13px">Abre direto da tela inicial, em tela cheia, como um aplicativo.</div></div>
+      ${banner && html`<button class="ib" onClick=${fechar}>✕</button>`}</div>
+    <button class="btn" style="width:100%;margin-top:10px" onClick=${instalar}>${pode ? "Instalar" : "Como instalar"}</button>
+    ${(ajuda || (ios && !banner)) && html`<div class="mut" style="font-size:13px;margin-top:8px">${ios
+      ? html`No iPhone: abra no <b>Safari</b>, toque em <b>Compartilhar</b> (quadrado com seta ↑) e depois em <b>Adicionar à Tela de Início</b>.`
+      : html`No Android (Chrome): toque nos <b>⋮</b> no canto de cima e em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>. No computador: ícone de instalar na barra de endereço.`}</div>`}
+  </div>`;
+}
+
 function Perfil() {
   const a = useApp();
   const [f, setF] = useState({ nome: a.me.nome, telefone: a.me.telefone || "" });
@@ -2598,6 +2742,8 @@ function Perfil() {
     ${a.isAdmin && html`<div class="card"><h3>Aparência do PDF</h3><div class="mut" style="margin-bottom:8px">Estilo, cores e logo do programa impresso. Para ver o resultado enquanto ajusta, abra um evento, clique em "Gerar PDF" e depois em "Aparência".</div>
       <button class="btn sec" onClick=${() => setApar(true)}>Configurar</button></div>`}
     ${apar && html`<${AparenciaForm} onClose=${() => setApar(false)} />`}
+    <${InstalarApp} />
+    ${a.isAdmin && html`<${ConfigIA} />`}
     ${a.isAdmin && html`<${Dispositivos} />`}
     ${window.iasdDispositivo && window.iasdDispositivo.atualizarPrograma && html`<${ProgramaVersao} />`}
     <button class="btn err" style="width:100%" onClick=${() => sb.auth.signOut()}>Sair</button>
