@@ -83,7 +83,7 @@ function rodaYt(args, aoLer) {
   });
 }
 const ehYouTube = u => /^https?:\/\/([a-z]+\.)?(youtube\.com|youtu\.be)\//i.test(u || "");
-ipcMain.handle("yt:baixar", async (e, { url, arquivoLiturgia, nome, formato, idioma }) => {
+ipcMain.handle("yt:baixar", async (e, { url, arquivoLiturgia, nome, formato, idioma, voz: pediuVoz }) => {
   if (!ehYouTube(url)) throw new Error("Não é um link do YouTube");
   const soAudio = formato === "audio";
   const lang = ["pt", "en", "es"].includes(idioma) ? idioma : null; // null = original
@@ -92,8 +92,17 @@ ipcMain.handle("yt:baixar", async (e, { url, arquivoLiturgia, nome, formato, idi
   const base = limpaNome((nome || "video") + (soAudio ? " (áudio)" : "") + (idioma && idioma !== "pt" ? " [" + idioma + "]" : ""));
   const exts = soAudio ? /\.(m4a|mp3|opus|webm)$/i : /\.(mp4|webm|mkv)$/i;
   const achar = () => fs.readdirSync(pasta).find(f => f.startsWith(base + ".") && exts.test(f) && !/\.f\d+\./.test(f));
+  const voz = !!pediuVoz && !soAudio;
+  const marcaVoz = f => path.join(pasta, ".voz-" + f); // vídeo já baixado antes: realça só uma vez
   const jaTem = achar();
-  if (jaTem) return path.join(pasta, jaTem);
+  if (jaTem) {
+    const f = path.join(pasta, jaTem);
+    if (voz && !fs.existsSync(marcaVoz(jaTem))) {
+      e.sender.send("yt:progresso", { url, pct: 100, volume: true, voz });
+      try { await igualarVolume(f, null, { voz }); fs.writeFileSync(marcaVoz(jaTem), ""); } catch (err) { console.error("voz:", err.message); }
+    }
+    return f;
+  }
   if (!ytAtualizado) { ytAtualizado = true; try { await rodaYt(["-U"]); } catch (err) { /* segue com a versão atual */ } }
   // faixa de áudio: idioma pedido; se não existir, a faixa original (a padrão do YouTube)
   const original = "ba[format_note*=original]/ba";
@@ -109,9 +118,9 @@ ipcMain.handle("yt:baixar", async (e, { url, arquivoLiturgia, nome, formato, idi
   const f = achar();
   if (!f) throw new Error("O arquivo não foi salvo");
   const final = path.join(pasta, f);
-  if (lerVol().ativo) {
-    e.sender.send("yt:progresso", { url, pct: 100, volume: true });
-    try { await igualarVolume(final); } catch (err) { console.error("volume:", err.message); } // se falhar, fica o arquivo como veio
+  if (lerVol().ativo || voz) {
+    e.sender.send("yt:progresso", { url, pct: 100, volume: true, voz });
+    try { await igualarVolume(final, null, { voz }); if (voz) fs.writeFileSync(marcaVoz(f), ""); } catch (err) { console.error("volume:", err.message); } // se falhar, fica o arquivo como veio
   }
   return final;
 });

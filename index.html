@@ -1656,6 +1656,9 @@ function AnexoLinha({ x }) {
 }
 
 const ehLinkYouTube = u => /^(https?:\/\/)?([a-z]+\.)?(youtube\.com|youtu\.be)\//i.test(u || "") && !/\/(@|channel\/|c\/|user\/|playlist)/i.test(u);
+// "Realçar voz" ao baixar: automático em vídeos de fala (informativo, minuto profético…); nunca em música, nem em "só áudio"
+const ehParteMusical = t => /mens.*musical|louvor|hino|m[uú]sica|c[aâ]ntico|playback|clipe|p[oó]s-?l[uú]dio|prel[uú]dio/i.test(t || "");
+const vozDe = (x, tit) => x.voz === "sim" ? true : x.voz === "nao" ? false : (x.formato || "video") === "video" && !ehParteMusical(tit) && !ehParteMusical(x.titulo);
 const IDIOMAS = { pt: "PT", original: "original", en: "EN", es: "ES" };
 function AnexoForm({ ev, itemId, onClose }) {
   const [pct, setPct] = useState("");
@@ -1796,7 +1799,7 @@ async function exportarLouvorJA(a, ev, progresso, simular) {
   let cat = []; try { cat = await catalogoJA(); } catch (e) { /* sem internet para o catálogo: hinos vão como texto */ }
   const totalArq = blocos.reduce((t, b) => t + b.anexos.filter(ehMidia).length + (b.i ? subsDe(a, b.i).reduce((u, sb2) => u + a.anexos.filter(x => x.item_id === sb2.id && ehMidia(x)).length, 0) : 0), 0); let feitos = 0;
   const falhas = []; let tituloAtual = "";
-  const solta = D ? D.aoProgressoVideo(x => progresso && progresso(x.volume ? "Igualando o volume do vídeo " + feitos + " de " + totalArq + "…" : x.juntando ? "Juntando áudio e vídeo " + feitos + " de " + totalArq + "…" : "Baixando vídeo " + feitos + " de " + totalArq + " do YouTube: " + Math.round(x.pct) + "%")) : null;
+  const solta = D ? D.aoProgressoVideo(x => progresso && progresso(x.volume ? (x.voz ? "Realçando a voz do vídeo " : "Igualando o volume do vídeo ") + feitos + " de " + totalArq + "…" : x.juntando ? "Juntando áudio e vídeo " + feitos + " de " + totalArq + "…" : "Baixando vídeo " + feitos + " de " + totalArq + " do YouTube: " + Math.round(x.pct) + "%")) : null;
   try {
   const ehVideoArq = x => x.tipo === "link" ? (x.formato || "video") === "video" : /\.(mp4|mov|mkv|webm|avi|wmv|m4v)$/i.test(x.titulo || x.storage_path || "");
   const ehAudioArq = x => x.tipo === "link" ? x.formato === "audio" : /\.(mp3|m4a|wav|aac|ogg|wma|flac|mpeg)$/i.test(x.titulo || x.storage_path || "");
@@ -1809,7 +1812,7 @@ async function exportarLouvorJA(a, ev, progresso, simular) {
     if (x.tipo === "link") {
       progresso && progresso("Baixando vídeo " + feitos + " de " + totalArq + " do YouTube…");
       try {
-        const caminho = await D.baixarVideo({ url: x.url, arquivoLiturgia: nomeZip, nome: nomeBase, formato: x.formato || "video", idioma: x.idioma || "pt" });
+        const caminho = await D.baixarVideo({ url: x.url, arquivoLiturgia: nomeZip, nome: nomeBase, formato: x.formato || "video", idioma: x.idioma || "pt", voz: vozDe(x, tit) });
         return { id: novoId(), tipo: "arquivo", item: tit, cor: corL, subtipo: "arq", subitem: "Arquivo " + caminho, dir: caminho, dir_info: "E", url: x.url };
       } catch (err) {
         falhas.push((i ? i.titulo : x.titulo) + ": " + String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, ""));
@@ -2031,6 +2034,7 @@ function PainelMidia({ ev, onClose }) {
     <a class="pmf lk" href=${x.url} target="_blank" rel="noopener">${x.formato === "audio" ? "🎵 " : "🎬 "}${x.titulo}</a>
     <select title="Baixar como" value=${x.formato || "video"} onChange=${e => ajustar(x, e.target.value, x.idioma || "pt")}><option value="video">🎬 Vídeo</option><option value="audio">🎵 Só áudio</option></select>
     <select title="Idioma do áudio" value=${x.idioma || "pt"} onChange=${e => ajustar(x, x.formato || "video", e.target.value)}><option value="pt">Áudio PT</option><option value="original">Áudio original</option><option value="en">Áudio EN</option><option value="es">Áudio ES</option></select>
+    <select title="Realçar a voz (quando a trilha cobre a fala)" value=${x.voz || "auto"} onChange=${async e => { const { error } = await sb.rpc("ajustar_voz", { p_id: x.id, p_voz: e.target.value }); if (error) a.notify(error.message, true); else a.load(); }}><option value="auto">Voz: automático${vozDe({ ...x, voz: null }, (a.itens.find(i => i.id === x.item_id) || {}).titulo) ? " (realça)" : " (normal)"}</option><option value="sim">Voz: realçar</option><option value="nao">Voz: normal</option></select>
   </span>`;
   const arquivos = l => l.length > 0 && html`<div class="pmfiles">${l.map(x => x.tipo === "link" ?
     (ehLinkYouTube(x.url) ? linkYT(x) : html`<a key=${x.id} class="pmf lk" href=${x.url} target="_blank" rel="noopener">🔗 ${x.titulo}</a>`) :

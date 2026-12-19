@@ -1,11 +1,11 @@
 {
-  "versao": "1.7.9",
+  "versao": "1.8.0",
   "minimoInstalador": "1.7.0",
-  "novidades": "Novo: Realçar a voz (no 🔊 Volume) para vídeos com trilha sonora mais alta que a fala.",
+  "novidades": "Realçar a voz automático nos vídeos de fala do YouTube (informativo, minuto profético…). Dá para trocar por vídeo no Painel.",
   "arquivos": [
     {
       "nome": "main.js",
-      "sha256": "5e06fed7316a9272a17ae7104fcf0d700a4118238caaa950fa532441bb6d0920"
+      "sha256": "77058f53f2ec84ba99883907b432251df69f855e18dc38e24fae780afcba5afa"
     },
     {
       "nome": "preload.js",
