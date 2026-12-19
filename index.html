@@ -511,6 +511,8 @@ table.esc .mais{color:#c9b98f;font-weight:700}
 .iab{max-width:88%;padding:8px 11px;border-radius:12px;font-size:14px;line-height:1.4}.iab.user{align-self:flex-end;background:#1b2a4a;color:#fff}.iab.assistant{align-self:flex-start;background:#f1ede4}.iab.erro{background:#fde8e8;color:#9b1c1c}
 .iatx{white-space:pre-wrap;word-break:break-word}.iaarq{font-size:12px;opacity:.85;margin-bottom:3px}.iaac{margin-top:6px;font-size:12px;color:#1e7a46;border-top:1px solid #ddd5c4;padding-top:5px}
 .seg.mini button{padding:4px 8px;font-size:11.5px}
+.iamic.on{background:#dc2626;color:#fff;border-radius:50%;animation:iapulse 1s infinite}.ib.iaon{background:#1b2a4a;color:#fff;border-radius:50%}
+@keyframes iapulse{50%{box-shadow:0 0 0 6px rgba(220,38,38,.25)}}
 .iapend{margin-top:8px;padding:8px 10px;background:#fff;border:1px solid #e3d9c2;border-radius:10px;font-size:13px}
 .iasug{display:flex;flex-direction:column;gap:6px;margin-top:10px}.iasug button{text-align:left;border:1px solid var(--borda);background:#fff;border-radius:10px;padding:8px 10px;cursor:pointer;font-size:13px}
 .iachips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 10px;font-size:12px}.iachips span{background:#f1ede4;border-radius:8px;padding:2px 4px 2px 8px}
@@ -2860,22 +2862,60 @@ function Assistente() {
   const [aberto, setAberto] = useState(false);
   const [msgs, setMsgs] = useState(() => { try { return JSON.parse(sessionStorage.getItem("iaMsgs") || "[]"); } catch (e) { return []; } });
   const [txt, setTxt] = useState(""); const [arqs, setArqs] = useState([]); const [busy, setBusy] = useState(false);
-  const fimRef = useRef(null), fileRef = useRef(null);
+  const fimRef = useRef(null), fileRef = useRef(null), pararRef = useRef(null), conversaRef = useRef(false);
+  const [ouvindo, setOuvindo] = useState(false);
+  const [falar, setFalar] = useState(() => { try { return localStorage.getItem("iaFalar") === "1"; } catch (e) { return false; } });
+  const [conversa, setConversa] = useState(false);
   useEffect(() => { try { sessionStorage.setItem("iaMsgs", JSON.stringify(msgs.slice(-30))); } catch (e) {} fimRef.current && fimRef.current.scrollIntoView({ block: "end" }); }, [msgs, aberto, busy]);
   if (!a.isLider) return null;
-  async function enviar(texto) {
-    const t = (texto ?? txt).trim(); if ((!t && !arqs.length) || busy) return;
-    const nova = { role: "user", text: t || "Monte a programação a partir deste arquivo.", arqs: arqs.map(x => x.nome) };
+  async function enviar(texto, extras) {
+    const anex = extras || arqs;
+    const t = (texto ?? txt).trim(); if ((!t && !anex.length) || busy) return;
+    const nova = { role: "user", text: t || "Monte a programação a partir deste arquivo.", arqs: anex.map(x => x.nome) };
     const lista = [...msgs, nova]; setMsgs(lista); setTxt(""); setBusy(true);
     try {
-      const arquivos = await Promise.all(arqs.map(async x => ({ nome: x.nome, tipo: x.tipo, base64: await lerBase64(x.file) })));
-      setArqs([]);
+      const arquivos = await Promise.all(anex.map(async x => ({ nome: x.nome, tipo: x.tipo, base64: await lerBase64(x.file) })));
+      if (!extras) setArqs([]);
       const r = await fnIA({ mensagens: lista.map(m => ({ role: m.role, text: m.text })), arquivos });
       setMsgs(m => [...m, { role: "assistant", text: r.texto || "(sem resposta)", acoes: r.acoes, pend: r.pendentes }]);
+      if (falar || conversaRef.current) dizer(r.texto || "", r.pendentes);
       if (r.acoes && r.acoes.length) a.load();
     } catch (e) { setMsgs(m => [...m, { role: "assistant", text: "⚠ " + e.message, erro: true }]); }
     setBusy(false);
   }
+  // ===== voz: ditado do navegador (ou gravação enviada ao Gemini) e leitura das respostas =====
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  function dizer(texto, pend) {
+    if (!window.speechSynthesis) return;
+    const limpo = String(texto).replace(/[*_#`>|]/g, "").replace(/https?:\/\/\S+/g, "link").replace(/\n+/g, ". ").slice(0, 1200) + (pend ? ". Para fazer, toque em Confirmar." : "");
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(limpo); u.lang = "pt-BR"; u.rate = 1.05;
+    const voz = speechSynthesis.getVoices().find(v => /^pt(-|_)BR/i.test(v.lang)); if (voz) u.voice = voz;
+    u.onend = () => { if (conversaRef.current && !pend) setTimeout(() => microfone(), 300); };
+    speechSynthesis.speak(u);
+  }
+  async function gravarAudio() {
+    let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch (e) { conversaRef.current = false; setConversa(false); return a.notify("Permita o uso do microfone para falar com o assistente", true); }
+    const mr = new MediaRecorder(st); const partes = [];
+    mr.ondataavailable = e => e.data.size && partes.push(e.data);
+    mr.onstop = () => { st.getTracks().forEach(t => t.stop()); setOuvindo(false); const blob = new Blob(partes, { type: mr.mimeType || "audio/webm" }); if (blob.size > 3000) enviar("🎤 (mensagem de voz)", [{ file: blob, nome: "voz", tipo: blob.type }]); };
+    pararRef.current = () => mr.state === "recording" && mr.stop();
+    mr.start(); setOuvindo(true); setTimeout(() => pararRef.current && pararRef.current(), 60000);
+  }
+  function microfone() {
+    if (ouvindo) { pararRef.current && pararRef.current(); return; }
+    if (window.speechSynthesis) speechSynthesis.cancel();
+    if (!SR || window.iasdDispositivo) return gravarAudio(); // no programa do PC o ditado do Chrome não existe: grava e manda o áudio
+    const r = new SR(); r.lang = "pt-BR"; r.interimResults = true; r.continuous = false;
+    let final = "", falhou = false;
+    r.onresult = e => { let t = ""; for (const res of e.results) t += res[0].transcript; final = t; setTxt(t); };
+    r.onerror = e => { falhou = true; setOuvindo(false); if (e.error === "not-allowed") { conversaRef.current = false; setConversa(false); a.notify("Permita o uso do microfone para falar com o assistente", true); } else if (e.error === "network" || e.error === "service-not-allowed") gravarAudio(); };
+    r.onend = () => { setOuvindo(false); if (!falhou && final.trim()) enviar(final.trim()); else if (!final.trim() && conversaRef.current) { conversaRef.current = false; setConversa(false); } };
+    pararRef.current = () => r.stop();
+    try { r.start(); setOuvindo(true); } catch (e) { gravarAudio(); }
+  }
+  const alternaConversa = () => { const v = !conversa; setConversa(v); conversaRef.current = v; if (v) microfone(); else { pararRef.current && pararRef.current(); window.speechSynthesis && speechSynthesis.cancel(); } };
+  const alternaFalar = () => { const v = !falar; setFalar(v); try { localStorage.setItem("iaFalar", v ? "1" : "0"); } catch (e) {} if (!v && window.speechSynthesis) speechSynthesis.cancel(); };
   async function decidir(k, acao) {
     const m = msgs[k]; setBusy(true);
     try {
@@ -2896,7 +2936,9 @@ function Assistente() {
   return html`
     ${!aberto && html`<button class="iafab" onClick=${() => setAberto(true)} title="Assistente de IA">✨<span>Assistente</span></button>`}
     ${aberto && html`<div class="iap">
-      <div class="iah"><b>✨ Assistente</b><span class="row" style="gap:6px">${msgs.length > 0 && html`<button class="lnk" onClick=${() => setMsgs([])}>nova conversa</button>`}<button class="ib" onClick=${() => setAberto(false)}>✕</button></span></div>
+      <div class="iah"><b>✨ Assistente</b><span class="row" style="gap:6px">
+        <button class=${"ib" + (conversa ? " iaon" : "")} title="Conversa por voz (fala e ouve, sem tocar na tela)" onClick=${alternaConversa}>🗣</button>
+        <button class="ib" title=${falar ? "Parar de ler as respostas" : "Ler as respostas em voz alta"} onClick=${alternaFalar}>${falar ? "🔊" : "🔇"}</button>${msgs.length > 0 && html`<button class="lnk" onClick=${() => setMsgs([])}>nova conversa</button>`}<button class="ib" onClick=${() => setAberto(false)}>✕</button></span></div>
       <div class="iam" onDragOver=${e => e.preventDefault()} onDrop=${e => { e.preventDefault(); anexar(e.dataTransfer.files); }}>
         ${msgs.length === 0 && html`<div class="mut" style="padding:6px 2px">Peça em linguagem normal — eu monto programação, escala e analiso o culto. Também dá para mandar o PDF ou o print da programação (📎).
           <div class="iasug">${sugest.map(s => html`<button key=${s} onClick=${() => enviar(s)}>${s}</button>`)}</div></div>`}
@@ -2915,7 +2957,8 @@ function Assistente() {
       <form class="iaf" onSubmit=${e => { e.preventDefault(); enviar(); }}>
         <input type="file" ref=${fileRef} accept="application/pdf,image/*" multiple style="display:none" onChange=${e => { anexar(e.target.files); e.target.value = ""; }} />
         <button type="button" class="ib" title="Anexar PDF ou print" onClick=${() => fileRef.current.click()}>📎</button>
-        <textarea rows="1" value=${txt} placeholder="Escreva aqui…" onInput=${e => setTxt(e.target.value)} onPaste=${e => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length) { e.preventDefault(); anexar(fs); } }}
+        <button type="button" class=${"ib iamic" + (ouvindo ? " on" : "")} title=${ouvindo ? "Parar" : "Falar"} onClick=${microfone}>${ouvindo ? "⏹" : "🎤"}</button>
+        <textarea rows="1" value=${txt} placeholder=${ouvindo ? "Ouvindo… pode falar" : "Escreva ou toque no 🎤"} onInput=${e => setTxt(e.target.value)} onPaste=${e => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length) { e.preventDefault(); anexar(fs); } }}
           onKeyDown=${e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(); } }}></textarea>
         <button class="btn sm" disabled=${busy}>Enviar</button>
       </form>

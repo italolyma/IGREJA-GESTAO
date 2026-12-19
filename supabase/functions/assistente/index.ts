@@ -415,7 +415,12 @@ Regras:
     const hist: Msg[] = (b.mensagens || []).slice(-16).map((m: any) => ({ role: m.role === "assistant" ? "assistant" : "user", text: String(m.text || "").slice(0, 8000) }));
     if (b.acao === "testar") hist.splice(0, hist.length, { role: "user", text: "Responda só: OK" });
     if (!hist.length || hist[hist.length - 1].role !== "user") return resp({ erro: "Mensagem vazia" }, 400);
-    const arqs: Arq[] = (b.arquivos || []).slice(0, 4).filter((a: any) => a?.base64 && /^(application\/pdf|image\/(png|jpeg|webp|gif))$/.test(a.tipo));
+    let arqs: Arq[] = (b.arquivos || []).slice(0, 4).filter((a: any) => a?.base64 && /^(application\/pdf|image\/(png|jpeg|webp|gif)|audio\/(webm|ogg|mp4|mpeg|wav|aac|x-m4a))$/.test(String(a.tipo).split(";")[0]))
+      .map((a: any) => ({ ...a, tipo: String(a.tipo).split(";")[0] }));
+    if (arqs.some(a => a.tipo.startsWith("audio/"))) {
+      if (prov !== "gemini") return resp({ erro: "Mensagem de voz gravada só funciona com o Gemini. Use o ditado do celular (🎤) ou escreva." }, 400);
+      hist[hist.length - 1].text = (hist[hist.length - 1].text || "") + "\n(A pessoa mandou uma mensagem de VOZ em anexo: ouça o áudio e atenda o pedido. No começo da resposta, escreva em uma linha o que você entendeu, entre aspas.)";
+    }
     const c: Ctx = { sb: sbU, acoes: [], adm, uid: u.user.id, politica, pendentes: [], lote: crypto.randomUUID(), chamadas: [] };
     const run = prov === "anthropic" ? rodarAnthropic : prov === "openai" ? rodarOpenAI : rodarGemini;
     let texto = "", erro: string | null = null;
