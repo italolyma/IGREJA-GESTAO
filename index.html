@@ -2826,7 +2826,7 @@ function RegrasIA() {
     <input type="number" min="1" max="1000" value=${cfg.limite_dia} onChange=${e => salvar({ ...cfg, limite_dia: Math.max(1, +e.target.value || 60) })} style="max-width:120px" />
     <div style="margin-top:12px">${log === null ? html`<button class="lnk" onClick=${verLog}>ver relatório e histórico do assistente</button>` : html`
       ${rel && html`<h3 style="margin-top:6px">Últimos 30 dias</h3>
-        <div class="iarel"><div><b>${rel.total}</b>mensagens</div><div><b>${rel.conversas}</b>conversas</div><div><b>${rel.pessoas}</b>pessoas</div><div><b>${rel.bom}</b>👍</div><div><b>${rel.ruim.length}</b>👎</div><div><b>${rel.erros}</b>erros</div></div>
+        <div class="iarel"><div><b>${rel.total}</b>mensagens</div><div><b>${rel.conversas}</b>conversas</div><div><b>${rel.pessoas}</b>pessoas</div><div><b>${rel.bom}</b>respostas boas</div><div><b>${rel.ruim.length}</b>respostas ruins</div><div><b>${rel.erros}</b>erros</div></div>
         ${rel.acoes.length > 0 && html`<div class="mut" style="font-size:13px;margin-top:6px">Mais usado: ${rel.acoes.map(([n, q]) => n.replace(/_/g, " ") + " (" + q + ")").join(" · ")}</div>`}
         ${rel.ruim.length > 0 && html`<div style="margin-top:10px"><b>Respostas marcadas como ruins</b> <span class="mut">— viram regras nas instruções acima</span>
           ${rel.ruim.slice(0, 15).map(x => html`<div key=${x.id} style="padding:6px 0;border-top:1px solid var(--borda);font-size:13px"><div><b>Pedido:</b> ${x.pergunta}</div>${x.comentario && html`<div style="color:var(--err)"><b>O que faltou:</b> ${x.comentario}</div>`}<div class="mut"><b>Resposta:</b> ${(x.resposta || "").slice(0, 300)}</div></div>`)}</div>`}`}
