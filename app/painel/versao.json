@@ -1,11 +1,11 @@
 {
-  "versao": "1.7.7",
+  "versao": "1.7.8",
   "minimoInstalador": "1.7.0",
-  "novidades": "Corrige: áudios e slides anexados agora vão para a pasta da liturgia.",
+  "novidades": "Áudios e slides anexados vão soltos para a pasta da liturgia (leitura do pacote sem biblioteca externa).",
   "arquivos": [
     {
       "nome": "main.js",
-      "sha256": "1d693a1689e3fc41ddcbbb6a75c6a94f30cf8e71c5912f05f8121fe1436f4ac5"
+      "sha256": "f693bee5c8a109565672473a193348cc6a1fc4f1f8d43123d8cfee45b997ef59"
     },
     {
       "nome": "preload.js",

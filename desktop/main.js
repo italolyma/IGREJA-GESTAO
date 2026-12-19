@@ -44,16 +44,29 @@ function pastaDaLiturgia(arquivo) {
   const nome = m ? `${m[4]}-${m[3]}-${m[2]} - ${limpaNome(m[1])}` : limpaNome(arquivo.replace(/\.zip$/i, ""));
   return path.join(app.getPath("documents"), "Liturgia", nome);
 }
-async function extrairArquivos(zipPath, pasta) {
-  // o código atualizado roda de %APPDATA%: a biblioteca fica no node_modules do instalador
-  let JSZip; try { JSZip = require("jszip"); } catch (e) { JSZip = require(path.join(app.getAppPath(), "node_modules", "jszip")); }
-  const zip = await JSZip.loadAsync(fs.readFileSync(zipPath));
-  const nomes = Object.keys(zip.files).filter(n => /^arquivos\//i.test(n) && !zip.files[n].dir);
-  for (const n of nomes) {
-    const destino = path.join(pasta, limpaNome(path.basename(n)));
-    fs.writeFileSync(destino, await zip.files[n].async("nodebuffer"));
+// lê o .llja (zip) sem biblioteca externa: só zlib do próprio Node
+function lerZip(buf) {
+  const zlib = require("zlib");
+  let fim = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (buf.readUInt32LE(i) === 0x06054b50) { fim = i; break; }
+  if (fim < 0) throw new Error("arquivo da liturgia inválido (zip)");
+  const total = buf.readUInt16LE(fim + 10); let p = buf.readUInt32LE(fim + 16);
+  const itens = [];
+  for (let k = 0; k < total; k++) {
+    if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error("zip corrompido");
+    const flags = buf.readUInt16LE(p + 8), metodo = buf.readUInt16LE(p + 10), tam = buf.readUInt32LE(p + 20);
+    const ln = buf.readUInt16LE(p + 28), le = buf.readUInt16LE(p + 30), lc = buf.readUInt16LE(p + 32), loc = buf.readUInt32LE(p + 42);
+    const nome = buf.slice(p + 46, p + 46 + ln).toString(flags & 0x800 ? "utf8" : "latin1");
+    p += 46 + ln + le + lc;
+    const ini = loc + 30 + buf.readUInt16LE(loc + 26) + buf.readUInt16LE(loc + 28);
+    itens.push({ nome, dados: () => { const d = buf.slice(ini, ini + tam); if (metodo === 0) return d; if (metodo === 8) return zlib.inflateRawSync(d); throw new Error("compressão não suportada: " + nome); } });
   }
-  return nomes.length;
+  return itens;
+}
+async function extrairArquivos(zipPath, pasta) {
+  const itens = lerZip(fs.readFileSync(zipPath)).filter(x => /^arquivos\/[^/]/i.test(x.nome) && !x.nome.endsWith("/"));
+  for (const x of itens) fs.writeFileSync(path.join(pasta, limpaNome(path.basename(x.nome))), x.dados());
+  return itens.length;
 }
 
 // ===== Vídeos do YouTube: baixa com o yt-dlp para a pasta da liturgia =====
