@@ -1285,7 +1285,10 @@ function Programa({ ev }) {
     const oi = i.ordem, oj = j.ordem === oi ? oi + dir : j.ordem;
     // o horário fica com a posição: quem sobe pega o horário de quem estava ali, e o outro começa quando ele termina
     const [pri, seg] = dir < 0 ? [i, j] : [j, i]; // pri = quem fica em cima depois da troca
-    const hPri = dir < 0 ? j.horario : i.horario;
+    // começa quando termina a parte de cima (horário + duração); sem isso, pega o horário de quem estava ali
+    const acima = itens[Math.min(idx, idx + dir) - 1];
+    const fimAcima = acima && acima.horario && acima.duracao_min ? somaMin(acima.horario, acima.duracao_min) : "";
+    const hPri = fimAcima || (dir < 0 ? j.horario : i.horario);
     let hSeg = dir < 0 ? i.horario : j.horario;
     if (hPri && pri.duracao_min) hSeg = somaMin(hPri, pri.duracao_min);
     const troca = { [pri.id]: hPri || null, [seg.id]: hSeg || null };
