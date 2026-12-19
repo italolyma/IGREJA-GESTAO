@@ -1283,7 +1283,15 @@ function Programa({ ev }) {
   async function mover(i, dir) {
     const idx = itens.indexOf(i), j = itens[idx + dir]; if (!j) return;
     const oi = i.ordem, oj = j.ordem === oi ? oi + dir : j.ordem;
-    await Promise.all([sb.from("programa_itens").update({ ordem: oj }).eq("id", i.id), sb.from("programa_itens").update({ ordem: oi }).eq("id", j.id)]);
+    // o horário fica com a posição: quem sobe pega o horário de quem estava ali, e o outro começa quando ele termina
+    const [pri, seg] = dir < 0 ? [i, j] : [j, i]; // pri = quem fica em cima depois da troca
+    const hPri = dir < 0 ? j.horario : i.horario;
+    let hSeg = dir < 0 ? i.horario : j.horario;
+    if (hPri && pri.duracao_min) hSeg = somaMin(hPri, pri.duracao_min);
+    const troca = { [pri.id]: hPri || null, [seg.id]: hSeg || null };
+    await Promise.all([sb.from("programa_itens").update({ ordem: oj, horario: troca[i.id] }).eq("id", i.id), sb.from("programa_itens").update({ ordem: oi, horario: troca[j.id] }).eq("id", j.id)]);
+    const depois = itens.map(x => x.id === i.id ? { ...x, ordem: oj, horario: troca[i.id] } : x.id === j.id ? { ...x, ordem: oi, horario: troca[j.id] } : x).sort((x, y) => x.ordem - y.ordem);
+    await cascata(itens.map(x => x.id === seg.id ? { ...x } : x), depois);
     a.load();
   }
   async function compartilhar() {
