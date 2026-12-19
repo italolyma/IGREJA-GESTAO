@@ -557,7 +557,8 @@ const ESTILOS = {
 };
 const FUNCOES_PADRAO = ["ANCIÃO DO MÊS", "ANCIÃO DO DIA", "GESTÃO DE CULTO", "MIN. DE LOUVOR", "MENSAGEM MUSICAL", "MÍDIA", "SOM"];
 const SECOES_PADRAO = ["08:45 BOAS-VINDAS", "09:00 ESCOLA SABATINA", "10:00 CULTO DIVINO"];
-const RED = /^(HINO|V[ÍI]DEO|SLIDE|(?:\d[ªa]\s*)?MENS(?:AGEM|\.)?\s*MUSICAL)/i;
+// destaca em vermelho só o "rótulo" (HINO – …, VÍDEO – …); "HINO INICIAL" é nome de parte e fica normal
+const RED = /^(?:(?:HINO|V[ÍI]DEO|SLIDE)(?=\s*[–-]|\s*$)|(?:\d[ªa]\s*)?MENS(?:AGEM|\.)?\s*MUSICAL)/i;
 const marca = t => { const m = t.match(RED); return m ? html`<span class="pred">${m[0]}</span>${t.slice(m[0].length)}` : t; };
 // ===== subitens: músicas, vídeos, slides dentro de uma parte do programa =====
 const SUB = { hino: ["🎵", "HINO"], musica: ["🎶", "MÚSICA"], video: ["🎬", "VÍDEO"], slide: ["🖼", "SLIDE"], texto: ["📝", ""] };
