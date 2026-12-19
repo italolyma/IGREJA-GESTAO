@@ -3015,8 +3015,8 @@ function ConfigR2() {
     const { error } = await sb.rpc("r2_definir", { p_conta: f.conta, p_chave: f.chave, p_segredo: f.segredo, p_bucket: f.bucket });
     if (error) { setBusy(false); return setMsg("⚠ " + error.message); }
     r2AtivoCache = null; setF({ ...f, chave: "", segredo: "" }); await carregar();
-    try { await fnR2({ acao: "configurar" }); setMsg("✓ Funcionando! Arquivos acima de 50 MB (até 150 MB) vão para o R2."); }
-    catch (err) { setMsg("⚠ " + err.message); if (/recusou|403|Access/i.test(err.message)) setCorsManual(true); }
+    try { await fnR2({ acao: "configurar" }); setMsg("✓ Funcionando! Arquivos acima de 50 MB (até 150 MB) vão para o R2. (O CORS do bucket precisa estar configurado no painel do Cloudflare.)"); }
+    catch (err) { setMsg("⚠ " + err.message); if (/CORS/i.test(err.message)) setCorsManual(true); }
     setBusy(false);
   }
   const corsJson = `[\n  {\n    "AllowedOrigins": ["*"],\n    "AllowedMethods": ["PUT", "GET", "HEAD"],\n    "AllowedHeaders": ["*"],\n    "ExposeHeaders": ["ETag"],\n    "MaxAgeSeconds": 3600\n  }\n]`;

@@ -41,10 +41,16 @@ Deno.serve(async req => {
       const { data: a } = await sbU.rpc("is_admin"); if (!a) return resp({ erro: "Só o administrador" }, 403);
       const xml = `<CORSConfiguration><CORSRule><AllowedOrigin>*</AllowedOrigin><AllowedMethod>PUT</AllowedMethod><AllowedMethod>GET</AllowedMethod><AllowedMethod>HEAD</AllowedMethod><AllowedHeader>*</AllowedHeader><ExposeHeader>ETag</ExposeHeader><MaxAgeSeconds>3600</MaxAgeSeconds></CORSRule></CORSConfiguration>`;
       const md5 = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("MD5", new TextEncoder().encode(xml)).catch(() => new ArrayBuffer(0)))));
+      // tenta configurar o CORS (só funciona com chave de administrador; com chave de objetos, ele é feito no painel)
       const r = await r2.fetch(base + "?cors", { method: "PUT", body: xml, headers: { "Content-Type": "application/xml", ...(md5 ? { "Content-MD5": md5 } : {}) } });
-      if (!r.ok) return resp({ erro: "R2 recusou (" + r.status + "): " + (await r.text()).slice(0, 300) }, 400);
-      const t = await r2.fetch(base + "?list-type=2&max-keys=1"); if (!t.ok) return resp({ erro: "Chave sem acesso ao bucket (" + t.status + ")" }, 400);
-      return resp({ ok: true });
+      // teste de verdade: grava, confere e apaga um arquivo pequeno
+      const k = "_teste/ping-" + crypto.randomUUID() + ".txt";
+      const w = await r2.fetch(objUrl(k), { method: "PUT", body: "ok", headers: { "Content-Type": "text/plain" } });
+      if (!w.ok) return resp({ erro: "A chave não conseguiu gravar no bucket (" + w.status + "). Confira se a permissão é Object Read & Write e o bucket é " + C.r2_bucket + "." }, 400);
+      const h = await r2.fetch(objUrl(k), { method: "HEAD" }); await r2.fetch(objUrl(k), { method: "DELETE" });
+      if (!h.ok) return resp({ erro: "Gravou mas não conseguiu ler (" + h.status + ")" }, 400);
+      return resp({ ok: true, cors: r.ok ? "automatico" : "painel" });
+
     }
     if (b.acao === "upload") {
       const tam = Number(b.tamanho || 0);
