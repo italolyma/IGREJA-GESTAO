@@ -1501,6 +1501,7 @@ const fnConvite = async body => { const { data, error } = await sb.functions.inv
   if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.erro) m = j.erro; } catch (e) {} throw new Error(m); }
   if (data && data.erro) throw new Error(data.erro); return data; };
 const linkConvite = t => location.origin + location.pathname + "#enviar/" + t;
+const ACEITA_ARQ = "audio/*,video/*,image/*,application/pdf,.pdf,.mp3,.m4a,.wav,.aac,.ogg,.wma,.flac,.mp4,.mov,.mkv,.webm,.avi,.wmv,.ppt,.pptx,.pps,.ppsx,.key,.odp,.doc,.docx,.xls,.xlsx,.txt,.zip,.jpg,.jpeg,.png,.gif,.webp";
 function EnviarConvidado({ token }) {
   const [d, setD] = useState(null); const [erro, setErro] = useState("");
   const [tipo, setTipo] = useState("arquivo"); const [url, setUrl] = useState(""); const [titulo, setTitulo] = useState("");
@@ -1546,7 +1547,7 @@ function EnviarConvidado({ token }) {
       </div>
       <form class="card" onSubmit=${enviar}>
         <div class="seg" style="margin-top:0"><button type="button" class=${tipo === "arquivo" ? "on" : ""} onClick=${() => setTipo("arquivo")}>📎 Arquivo</button><button type="button" class=${tipo === "link" ? "on" : ""} onClick=${() => setTipo("link")}>🔗 Link</button></div>
-        ${tipo === "arquivo" ? html`<label>Slides, vídeo, música, imagem ou PDF (até 50 MB cada)</label><input type="file" multiple required onChange=${e => setFiles([...e.target.files])} />`
+        ${tipo === "arquivo" ? html`<label>Slides, vídeo, música, imagem ou PDF (até 50 MB cada)</label><input type="file" multiple required accept=${ACEITA_ARQ} onChange=${e => setFiles([...e.target.files])} />`
           : html`<label>Link do YouTube, Google Drive, Spotify…</label><input required value=${url} onInput=${e => setUrl(e.target.value)} placeholder="https://" inputmode="url" />
             ${yt && html`<label>Vai usar</label><div class="seg" style="margin:0"><button type="button" class=${formato === "video" ? "on" : ""} onClick=${() => setFormato("video")}>🎬 Vídeo</button><button type="button" class=${formato === "audio" ? "on" : ""} onClick=${() => setFormato("audio")}>🎵 Só o áudio</button></div>`}`}
         ${(tipo === "link" || files.length <= 1) && html`<label>Descrição (opcional)</label><input value=${titulo} onInput=${e => setTitulo(e.target.value)} placeholder="Ex.: Playback, Slides da pregação" />`}
@@ -1652,7 +1653,7 @@ function AnexoForm({ ev, itemId, onClose }) {
     <div class="seg"><button class=${tipo === "link" ? "on" : ""} onClick=${() => setTipo("link")}>🔗 Link</button><button class=${tipo === "arquivo" ? "on" : ""} onClick=${() => setTipo("arquivo")}>📎 Arquivo</button></div>
     <form class="card" onSubmit=${enviar}>
       ${tipo === "link" ? html`<label>Link (YouTube, Drive, Spotify…)</label><input required value=${url} onInput=${e => setUrl(e.target.value)} placeholder="https://" inputmode="url" />` :
-        html`<label>Arquivos (até 50 MB cada — slides, PDF, áudio, vídeo, imagem)</label><input type="file" multiple required onChange=${e => setFiles([...e.target.files])} />
+        html`<label>Arquivos (até 50 MB cada — slides, PDF, áudio, vídeo, imagem)</label><input type="file" multiple required accept=${ACEITA_ARQ} onChange=${e => setFiles([...e.target.files])} />
         ${files.length > 0 && html`<div class="mut" style="margin-top:4px">${files.length} arquivo(s) · ${kb(files.reduce((s, f) => s + f.size, 0))}</div>`}`}
       ${tipo === "link" && yt && html`<label>No programa da mídia, baixar como</label>
         <div class="seg" style="margin:0"><button type="button" class=${formato === "video" ? "on" : ""} onClick=${() => setFormato("video")}>🎬 Vídeo</button><button type="button" class=${formato === "audio" ? "on" : ""} onClick=${() => setFormato("audio")}>🎵 Só áudio</button></div>
