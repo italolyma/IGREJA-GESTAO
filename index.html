@@ -1653,7 +1653,7 @@ function AnexoForm({ ev, itemId, onClose }) {
     <div class="seg"><button class=${tipo === "link" ? "on" : ""} onClick=${() => setTipo("link")}>🔗 Link</button><button class=${tipo === "arquivo" ? "on" : ""} onClick=${() => setTipo("arquivo")}>📎 Arquivo</button></div>
     <form class="card" onSubmit=${enviar}>
       ${tipo === "link" ? html`<label>Link (YouTube, Drive, Spotify…)</label><input required value=${url} onInput=${e => setUrl(e.target.value)} placeholder="https://" inputmode="url" />` :
-        html`<label>Arquivos (até 50 MB cada — slides, PDF, áudio, vídeo, imagem)</label><input type="file" multiple required accept=${ACEITA_ARQ} onChange=${e => setFiles([...e.target.files])} />
+        html`<label>Arquivos (até 50 MB cada — slides, PDF, áudio, vídeo, imagem)</label><div class="dica" style="margin:-2px 0 6px">Os arquivos são apagados do servidor 15 dias depois do culto (links ficam).</div><input type="file" multiple required accept=${ACEITA_ARQ} onChange=${e => setFiles([...e.target.files])} />
         ${files.length > 0 && html`<div class="mut" style="margin-top:4px">${files.length} arquivo(s) · ${kb(files.reduce((s, f) => s + f.size, 0))}</div>`}`}
       ${tipo === "link" && yt && html`<label>No programa da mídia, baixar como</label>
         <div class="seg" style="margin:0"><button type="button" class=${formato === "video" ? "on" : ""} onClick=${() => setFormato("video")}>🎬 Vídeo</button><button type="button" class=${formato === "audio" ? "on" : ""} onClick=${() => setFormato("audio")}>🎵 Só áudio</button></div>
@@ -2965,6 +2965,17 @@ function AcoesIAPendentes() {
     <div class="mut" style="font-size:12px;margin-top:4px">Pedidos feitos pela IA externa (MCP). Expiram em 30 minutos.</div></div>`;
 }
 
+function ConfigArquivos() {
+  const a = useApp();
+  const [dias, setDias] = useState(null);
+  useEffect(() => { sb.from("config").select("dias_anexos").eq("id", 1).maybeSingle().then(({ data }) => setDias(data?.dias_anexos || 15)); }, []);
+  async function salvar(v) { const n = Math.max(1, Math.min(365, +v || 15)); setDias(n); const { error } = await sb.from("config").update({ dias_anexos: n }).eq("id", 1); if (error) a.notify(error.message, true); else a.notify("Salvo"); }
+  if (dias === null) return null;
+  return html`<div class="card"><h3>Arquivos anexados</h3>
+    <div class="mut" style="margin-bottom:8px">Para não lotar o espaço grátis do servidor, os arquivos (vídeos, músicas, slides) são apagados sozinhos depois do culto. Links do YouTube/Drive não são apagados. A limpeza roda todo dia de madrugada.</div>
+    <div class="row" style="gap:8px;align-items:center">Apagar <input type="number" min="1" max="365" value=${dias} onChange=${e => salvar(e.target.value)} style="max-width:80px" /> dias depois do culto</div></div>`;
+}
+
 function Perfil() {
   const a = useApp();
   const [f, setF] = useState({ nome: a.me.nome, telefone: a.me.telefone || "" });
@@ -2982,6 +2993,7 @@ function Perfil() {
       <button class="btn sec" onClick=${() => setApar(true)}>Configurar</button></div>`}
     ${apar && html`<${AparenciaForm} onClose=${() => setApar(false)} />`}
     <${InstalarApp} />
+    ${a.isAdmin && html`<${ConfigArquivos} />`}
     ${a.isAdmin && html`<${ConfigIA} />`}
     ${a.isAdmin && html`<${RegrasIA} />`}
     ${a.isLider && html`<${ConectarMCP} />`}
