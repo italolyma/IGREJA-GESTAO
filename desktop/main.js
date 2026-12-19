@@ -45,7 +45,8 @@ function pastaDaLiturgia(arquivo) {
   return path.join(app.getPath("documents"), "Liturgia", nome);
 }
 async function extrairArquivos(zipPath, pasta) {
-  const JSZip = require("jszip");
+  // o código atualizado roda de %APPDATA%: a biblioteca fica no node_modules do instalador
+  let JSZip; try { JSZip = require("jszip"); } catch (e) { JSZip = require(path.join(app.getAppPath(), "node_modules", "jszip")); }
   const zip = await JSZip.loadAsync(fs.readFileSync(zipPath));
   const nomes = Object.keys(zip.files).filter(n => /^arquivos\//i.test(n) && !zip.files[n].dir);
   for (const n of nomes) {
@@ -225,7 +226,9 @@ function prepararDownloads(ses) {
     item.once("done", async (ev, estado) => {
       if (estado !== "completed") return;
       let n = 0;
-      try { n = await extrairArquivos(destino, pasta); } catch (err) { console.error(err); }
+      let falhou = null;
+      try { n = await extrairArquivos(destino, pasta); } catch (err) { console.error(err); falhou = err; }
+      if (falhou) dialog.showMessageBox({ type: "warning", message: "Não consegui tirar os arquivos (áudios, slides) de dentro da liturgia.", detail: String(falhou.message || falhou) });
       shell.openPath(pasta);
       if (Notification.isSupported()) new Notification({ title: "Liturgia salva", body: `Documentos\\Liturgia\\${path.basename(pasta)}` + (n ? ` · ${n} arquivo(s)` : "") + ". No Louvor JA: Importar Avulsa." }).show();
     });

@@ -1,11 +1,11 @@
 {
-  "versao": "1.7.6",
+  "versao": "1.7.7",
   "minimoInstalador": "1.7.0",
-  "novidades": "Ajuste de volume também para músicas em mp3/wav (salvas em .m4a).",
+  "novidades": "Corrige: áudios e slides anexados agora vão para a pasta da liturgia.",
   "arquivos": [
     {
       "nome": "main.js",
-      "sha256": "f50aa020b6b49aa1899e14841a3551bec460f8009fdc5777c4df3f3bf4211821"
+      "sha256": "1d693a1689e3fc41ddcbbb6a75c6a94f30cf8e71c5912f05f8121fe1436f4ac5"
     },
     {
       "nome": "preload.js",
