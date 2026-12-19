@@ -1,15 +1,15 @@
 {
-  "versao": "1.7.8",
+  "versao": "1.7.9",
   "minimoInstalador": "1.7.0",
-  "novidades": "Áudios e slides anexados vão soltos para a pasta da liturgia (leitura do pacote sem biblioteca externa).",
+  "novidades": "Novo: Realçar a voz (no 🔊 Volume) para vídeos com trilha sonora mais alta que a fala.",
   "arquivos": [
     {
       "nome": "main.js",
-      "sha256": "f693bee5c8a109565672473a193348cc6a1fc4f1f8d43123d8cfee45b997ef59"
+      "sha256": "5e06fed7316a9272a17ae7104fcf0d700a4118238caaa950fa532441bb6d0920"
     },
     {
       "nome": "preload.js",
-      "sha256": "cab74513f57405d7fa40bdd823ed941c0aa07a9c467db32c5b477fba46fc3f05"
+      "sha256": "ab993e2d3f58571fe0e89f427ec77de4b96994fed831d36147618c8c3cc3b68c"
     },
     {
       "nome": "offline.html",

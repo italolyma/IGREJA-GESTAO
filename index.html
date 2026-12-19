@@ -1976,6 +1976,7 @@ function VolumeVideos({ onClose }) {
   const erro = e => a.notify(String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, ""), true);
   async function referencia() { setBusy("Medindo o volume do vídeo de referência…"); try { const c = await V.escolherReferencia(); if (c) { await subir(c); a.notify("Volume de referência: " + c.alvo + " LUFS — salvo para todos os PCs"); } } catch (e) { erro(e); } setBusy(""); }
   async function ajustar() { setRes(null); setBusy("Escolha os arquivos…"); try { const r = await V.ajustarArquivos(); setRes(r); } catch (e) { erro(e); } setBusy(""); }
+  async function voz() { if (!V.realcarVoz) return a.notify("Atualize o programa: Alt → Procurar atualização", true); setRes(null); setBusy("Escolha os vídeos…"); try { const r = await V.realcarVoz(); setRes(r.map(x => ({ ...x, voz: true }))); } catch (e) { erro(e); } setBusy(""); }
   if (!cfg) return null;
   return html`<${Sheet} title="Volume dos vídeos" onClose=${onClose}>
     <div class="mut" style="margin-bottom:10px">Cada vídeo do YouTube vem com um volume diferente. Com isto ligado, o programa deixa todos com o mesmo volume percebido — igual ao vídeo de referência (ex.: o Provai e Vede). Só o som é refeito; a imagem fica igual.</div>
@@ -1993,7 +1994,11 @@ function VolumeVideos({ onClose }) {
     <div class="card"><b>Vídeos que já estão no PC</b>
       <div class="mut" style="margin:4px 0 8px">Ajusta o volume de arquivos que você já tem (mp4, mov, m4a, mp3, wav). O original fica guardado na subpasta "_originais". Músicas em mp3 ou wav saem em .m4a, com o mesmo nome.</div>
       <button class="btn sec" style="width:100%" disabled=${!!busy} onClick=${ajustar}>Escolher arquivos para ajustar…</button>
-      ${res && html`<div style="margin-top:8px;font-size:13px">${res.length === 0 ? "Nenhum arquivo escolhido." : res.map(r => html`<div key=${r.arquivo}>${r.erro ? "⚠ " + r.arquivo + ": " + r.erro : (r.mudou ? "✓ " : "· ") + r.arquivo + (r.mudou ? (r.novo ? " — ajustado e salvo como " + r.novo : " — ajustado") : " — já estava no volume certo")}</div>`)}</div>`}
+      ${res && html`<div style="margin-top:8px;font-size:13px">${res.length === 0 ? "Nenhum arquivo escolhido." : res.map(r => html`<div key=${r.arquivo}>${r.erro ? "⚠ " + r.arquivo + ": " + r.erro : (r.mudou ? "✓ " : "· ") + r.arquivo + (r.mudou ? (r.novo ? " — " + (r.voz ? "voz realçada" : "ajustado") + " e salvo como " + r.novo : r.voz ? " — voz realçada" : " — ajustado") : " — já estava no volume certo")}</div>`)}</div>`}
+    </div>
+    <div class="card"><b>Realçar a voz</b>
+      <div class="mut" style="margin:4px 0 8px">Para vídeos em que a música de fundo cobre quem está falando. Tira um pouco do grave da trilha, destaca a faixa da fala e equilibra os trechos fracos e fortes; depois deixa no mesmo volume dos outros. Use só nos vídeos que precisam — em músicas o som fica mais "achatado". O original fica em "_originais".</div>
+      <button class="btn sec" style="width:100%" disabled=${!!busy} onClick=${voz}>Escolher vídeos para realçar a voz…</button>
     </div>
     ${busy && html`<div style="font-weight:600;margin-top:6px">${busy}</div>`}
   </${Sheet}>`;

@@ -133,23 +133,25 @@ function rodaFF(args, aoLer) {
     p.on("close", c => c === 0 ? ok(saida) : erro(new Error("ffmpeg falhou (código " + c + "): " + saida.trim().split(/\r?\n/).slice(-2).join(" "))));
   });
 }
-async function medirVolume(arq, alvo = -14, pico = -1.5) {
-  const out = await rodaFF(["-i", arq, "-vn", "-sn", "-dn", "-af", `loudnorm=I=${alvo}:TP=${pico}:LRA=11:print_format=json`, "-f", "null", "-"]);
+// "Realçar voz": tira um pouco do grave da trilha, destaca a faixa da fala e equilibra os trechos aos poucos
+const FILTRO_VOZ = "highpass=f=70,equalizer=f=180:t=o:w=1.5:g=-5,equalizer=f=2500:t=o:w=1.4:g=4,dynaudnorm=f=300:g=15:p=0.9:m=6";
+async function medirVolume(arq, alvo = -14, pico = -1.5, pre = "") {
+  const out = await rodaFF(["-i", arq, "-vn", "-sn", "-dn", "-af", pre + `loudnorm=I=${alvo}:TP=${pico}:LRA=11:print_format=json`, "-f", "null", "-"]);
   const j = out.slice(out.lastIndexOf("{"), out.lastIndexOf("}") + 1);
   const m = JSON.parse(j);
   return { i: parseFloat(m.input_i), tp: parseFloat(m.input_tp), lra: parseFloat(m.input_lra), thresh: parseFloat(m.input_thresh), offset: parseFloat(m.target_offset) };
 }
 // devolve true se mexeu no arquivo
-async function igualarVolume(arq, aoProgresso) {
-  const v = lerVol();
-  const med = await medirVolume(arq, v.alvo, v.pico);
+async function igualarVolume(arq, aoProgresso, op = {}) {
+  const v = lerVol(); const pre = op.voz ? FILTRO_VOZ + "," : "";
+  const med = await medirVolume(arq, v.alvo, v.pico, pre);
   if (!isFinite(med.i) || med.i < -70) return false;              // sem áudio / silêncio
-  if (Math.abs(med.i - v.alvo) < 0.8 && med.tp <= v.pico + 0.5) return false; // já está no volume
+  if (!op.voz && Math.abs(med.i - v.alvo) < 0.8 && med.tp <= v.pico + 0.5) return false; // já está no volume
   const ext = path.extname(arq).toLowerCase();
   // mp3/wav/ogg: este ffmpeg não grava mp3, então o resultado sai em .m4a (mesmo nome), que toca em qualquer lugar
   const destino = /\.(mp3|wav|ogg|wma|flac)$/i.test(ext) ? arq.slice(0, -ext.length) + ".m4a" : arq;
   const extD = path.extname(destino), tmp = destino.slice(0, -extD.length) + ".ajustando" + extD;
-  const filtro = `loudnorm=I=${v.alvo}:TP=${v.pico}:LRA=11:measured_I=${med.i}:measured_TP=${med.tp}:measured_LRA=${med.lra}:measured_thresh=${med.thresh}:offset=${med.offset}:linear=true:print_format=summary`;
+  const filtro = pre + `loudnorm=I=${v.alvo}:TP=${v.pico}:LRA=11:measured_I=${med.i}:measured_TP=${med.tp}:measured_LRA=${med.lra}:measured_thresh=${med.thresh}:offset=${med.offset}:linear=true:print_format=summary`;
   const soAudio = /\.(m4a|mp3|aac|wav|ogg|opus|wma|flac)$/i.test(ext);
   const args = ["-y", "-i", arq, "-map", "0:v?", "-map", "0:a:0", "-c:v", "copy", "-af", filtro, "-ar", "48000", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", tmp];
   if (soAudio) args.splice(args.indexOf("-map"), 2); // sem faixa de vídeo
@@ -172,8 +174,11 @@ ipcMain.handle("vol:referencia", async e => {
   return gravarVol({ ...lerVol(), alvo: Math.round(med.i * 10) / 10, pico: Math.min(-1, Math.round(med.tp * 10) / 10), referencia: path.basename(r.filePaths[0]) });
 });
 // ajusta arquivos que já estão no PC (o original fica guardado na subpasta "_originais")
-ipcMain.handle("vol:ajustarArquivos", async e => {
-  const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: "Vídeos para igualar o volume", properties: ["openFile", "multiSelections"], filters: [{ name: "Vídeo ou áudio", extensions: ["mp4", "mov", "m4a", "mp3", "wav", "ogg", "wma", "flac"] }] });
+ipcMain.handle("vol:ajustarArquivos", (e, op) => ajustarNoPC(e, op || {}));
+ipcMain.handle("vol:realcarVoz", e => ajustarNoPC(e, { voz: true }));
+async function ajustarNoPC(e, op) {
+  const lit = path.join(app.getPath("documents"), "Liturgia");
+  const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: op.voz ? "Vídeos para realçar a voz" : "Vídeos para igualar o volume", defaultPath: fs.existsSync(lit) ? lit : undefined, properties: ["openFile", "multiSelections"], filters: [{ name: "Vídeo ou áudio", extensions: ["mp4", "mov", "m4a", "mp3", "wav", "ogg", "wma", "flac"] }] });
   if (r.canceled) return [];
   const res = [];
   for (const [k, f] of r.filePaths.entries()) {
@@ -181,14 +186,14 @@ ipcMain.handle("vol:ajustarArquivos", async e => {
     try {
       const bk = path.join(path.dirname(f), "_originais"); fs.mkdirSync(bk, { recursive: true });
       const copia = path.join(bk, path.basename(f)); if (!fs.existsSync(copia)) fs.copyFileSync(f, copia);
-      const mudou = await igualarVolume(f);
+      const mudou = await igualarVolume(f, null, op);
       if (!mudou) fs.unlinkSync(copia);
       else if (typeof mudou === "string") fs.unlinkSync(f); // virou .m4a; o mp3 original fica em _originais
       res.push({ arquivo: path.basename(f), mudou: !!mudou, novo: typeof mudou === "string" ? path.basename(mudou) : null });
     } catch (err) { res.push({ arquivo: path.basename(f), erro: err.message }); }
   }
   return res;
-});
+}
 
 // ===== Atualização automática do programa =====
 // Só quando a pessoa clica em "Atualizar programa": baixa app/painel/versao.json + arquivos do site, confere o SHA-256 e reinicia.
