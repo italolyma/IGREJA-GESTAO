@@ -520,6 +520,13 @@ table.esc .mais{color:#c9b98f;font-weight:700}
 .iadots i{display:inline-block;width:6px;height:6px;margin:0 2px;border-radius:50%;background:#999;animation:iad 1s infinite}.iadots i:nth-child(2){animation-delay:.15s}.iadots i:nth-child(3){animation-delay:.3s}
 @keyframes iad{0%,80%,100%{opacity:.3}40%{opacity:1}}
 @media (max-width:600px){.iap{right:0;left:0;bottom:0;width:100%;height:100%;border-radius:0}.iafab span{display:none}.iafab{padding:12px 14px}}
+
+.iah .ib,.iaf .ib{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:#1b2a4a;padding:0}
+.iah .ib:hover,.iaf .ib:hover{background:#ece6d8}
+.iamic.on{background:#dc2626!important;color:#fff!important}
+.ib.iaon{background:#1b2a4a!important;color:#fff!important}
+.iasend{width:40px;height:40px;flex:none;border:0;border-radius:50%;background:#1b2a4a;color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}.iasend:disabled{opacity:.5}
+.iafab svg{color:#f3d27a}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
@@ -2857,6 +2864,20 @@ function ConfigIA() {
     </form></div>`;
 }
 const lerBase64 = file => new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = erro; r.readAsDataURL(file); });
+// ícones de linha (traço único), no lugar de emojis
+const ICO = {
+  brilho: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z M19 3v4 M17 5h4",
+  mic: "M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z M19 11a7 7 0 0 1-14 0 M12 18v3",
+  parar: "M7 7h10v10H7z",
+  clipe: "M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8",
+  somOn: "M4 9v6h4l5 4V5L8 9z M16.5 8.5a5 5 0 0 1 0 7 M19 6a8.5 8.5 0 0 1 0 12",
+  somOff: "M4 9v6h4l5 4V5L8 9z M17 9l5 6 M22 9l-5 6",
+  conversa: "M4 12h1 M8 9v6 M12 5v14 M16 8v8 M20 11v2",
+  fechar: "M6 6l12 12 M18 6L6 18",
+  enviar: "M4 12l16-8-6 16-2-7z M12 13l8-9",
+};
+const Ico = ({ n, s = 20 }) => html`<svg width=${s} height=${s} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n].split(" M").map((d, i) => html`<path key=${i} d=${(i ? "M" : "") + d} />`)}</svg>`;
+
 function Assistente() {
   const a = useApp();
   const [aberto, setAberto] = useState(false);
@@ -2934,13 +2955,13 @@ function Assistente() {
   }
   const sugest = ["Monte o culto de sábado com base no último", "Analise a programação do próximo culto", "Preencha a escala do mês que vem", "Empurre tudo 5 minutos no próximo culto"];
   return html`
-    ${!aberto && html`<button class="iafab" onClick=${() => setAberto(true)} title="Assistente de IA">✨<span>Assistente</span></button>`}
+    ${!aberto && html`<button class="iafab" onClick=${() => setAberto(true)} title="Assistente de IA"><${Ico} n="brilho" s=${18} /><span>Assistente</span></button>`}
     ${aberto && html`<div class="iap">
-      <div class="iah"><b>✨ Assistente</b><span class="row" style="gap:6px">
-        <button class=${"ib" + (conversa ? " iaon" : "")} title="Conversa por voz (fala e ouve, sem tocar na tela)" onClick=${alternaConversa}>🗣</button>
-        <button class="ib" title=${falar ? "Parar de ler as respostas" : "Ler as respostas em voz alta"} onClick=${alternaFalar}>${falar ? "🔊" : "🔇"}</button>${msgs.length > 0 && html`<button class="lnk" onClick=${() => setMsgs([])}>nova conversa</button>`}<button class="ib" onClick=${() => setAberto(false)}>✕</button></span></div>
+      <div class="iah"><b class="row" style="gap:6px;align-items:center"><${Ico} n="brilho" s=${18} /> Assistente</b><span class="row" style="gap:4px;align-items:center">
+        <button class=${"ib" + (conversa ? " iaon" : "")} title="Conversa por voz (fala e ouve, sem tocar na tela)" onClick=${alternaConversa}><${Ico} n="conversa" /></button>
+        <button class="ib" title=${falar ? "Parar de ler as respostas" : "Ler as respostas em voz alta"} onClick=${alternaFalar}><${Ico} n=${falar ? "somOn" : "somOff"} /></button>${msgs.length > 0 && html`<button class="lnk" onClick=${() => setMsgs([])}>nova conversa</button>`}<button class="ib" title="Fechar" onClick=${() => setAberto(false)}><${Ico} n="fechar" /></button></span></div>
       <div class="iam" onDragOver=${e => e.preventDefault()} onDrop=${e => { e.preventDefault(); anexar(e.dataTransfer.files); }}>
-        ${msgs.length === 0 && html`<div class="mut" style="padding:6px 2px">Peça em linguagem normal — eu monto programação, escala e analiso o culto. Também dá para mandar o PDF ou o print da programação (📎).
+        ${msgs.length === 0 && html`<div class="mut" style="padding:6px 2px">Peça em linguagem normal — eu monto programação, escala e analiso o culto. Também dá para mandar o PDF ou o print da programação pelo clipe, ou falar pelo microfone.
           <div class="iasug">${sugest.map(s => html`<button key=${s} onClick=${() => enviar(s)}>${s}</button>`)}</div></div>`}
         ${msgs.map((m, k) => html`<div key=${k} class=${"iab " + m.role + (m.erro ? " erro" : "")}>
           ${m.arqs && m.arqs.length > 0 && html`<div class="iaarq">📎 ${m.arqs.join(", ")}</div>`}
@@ -2956,11 +2977,11 @@ function Assistente() {
       ${arqs.length > 0 && html`<div class="iachips">${arqs.map((x, i) => html`<span key=${i}>📎 ${x.nome} <button class="ib" onClick=${() => setArqs(arqs.filter((_, j) => j !== i))}>✕</button></span>`)}</div>`}
       <form class="iaf" onSubmit=${e => { e.preventDefault(); enviar(); }}>
         <input type="file" ref=${fileRef} accept="application/pdf,image/*" multiple style="display:none" onChange=${e => { anexar(e.target.files); e.target.value = ""; }} />
-        <button type="button" class="ib" title="Anexar PDF ou print" onClick=${() => fileRef.current.click()}>📎</button>
-        <button type="button" class=${"ib iamic" + (ouvindo ? " on" : "")} title=${ouvindo ? "Parar" : "Falar"} onClick=${microfone}>${ouvindo ? "⏹" : "🎤"}</button>
-        <textarea rows="1" value=${txt} placeholder=${ouvindo ? "Ouvindo… pode falar" : "Escreva ou toque no 🎤"} onInput=${e => setTxt(e.target.value)} onPaste=${e => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length) { e.preventDefault(); anexar(fs); } }}
+        <button type="button" class="ib" title="Anexar PDF ou print" onClick=${() => fileRef.current.click()}><${Ico} n="clipe" /></button>
+        <button type="button" class=${"ib iamic" + (ouvindo ? " on" : "")} title=${ouvindo ? "Parar" : "Falar"} onClick=${microfone}><${Ico} n=${ouvindo ? "parar" : "mic"} /></button>
+        <textarea rows="1" value=${txt} placeholder=${ouvindo ? "Ouvindo… pode falar" : "Escreva ou toque no microfone"} onInput=${e => setTxt(e.target.value)} onPaste=${e => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length) { e.preventDefault(); anexar(fs); } }}
           onKeyDown=${e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(); } }}></textarea>
-        <button class="btn sm" disabled=${busy}>Enviar</button>
+        <button class="iasend" disabled=${busy} title="Enviar"><${Ico} n="enviar" /></button>
       </form>
     </div>`}`;
 }
