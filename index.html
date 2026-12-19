@@ -513,6 +513,8 @@ table.esc .mais{color:#c9b98f;font-weight:700}
 .seg.mini button{padding:4px 8px;font-size:11.5px}
 .iamic.on{background:#dc2626;color:#fff;border-radius:50%;animation:iapulse 1s infinite}.ib.iaon{background:#1b2a4a;color:#fff;border-radius:50%}
 @keyframes iapulse{50%{box-shadow:0 0 0 6px rgba(220,38,38,.25)}}
+.iarel{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.iarel div{background:#fff;border:1px solid var(--borda);border-radius:10px;padding:8px;text-align:center;font-size:12px;color:#7b7a75}.iarel b{display:block;font-size:20px;color:#1b2a4a}
+.iafb{display:flex;gap:2px;align-items:center;margin-top:4px}.iafb button{border:0;background:none;color:#9a9384;padding:3px;border-radius:6px;cursor:pointer;display:inline-flex}.iafb button.neg svg{transform:rotate(180deg)}.iafb button.on{color:#1b2a4a;background:#e4ddcc}.iafb button:hover{color:#1b2a4a}
 .iapend{margin-top:8px;padding:8px 10px;background:#fff;border:1px solid #e3d9c2;border-radius:10px;font-size:13px}
 .iasug{display:flex;flex-direction:column;gap:6px;margin-top:10px}.iasug button{text-align:left;border:1px solid var(--borda);background:#fff;border-radius:10px;padding:8px 10px;cursor:pointer;font-size:13px}
 .iachips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 10px;font-size:12px}.iachips span{background:#f1ede4;border-radius:8px;padding:2px 4px 2px 8px}
@@ -2799,18 +2801,36 @@ function RegrasIA() {
   const [cfg, setCfg] = useState(null); const [log, setLog] = useState(null);
   useEffect(() => { sb.from("config_ia").select("*").eq("id", 1).maybeSingle().then(({ data }) => setCfg(data || { ferramentas: {}, limite_dia: 60 })); }, []);
   const pol = n => (cfg.ferramentas || {})[n] || (IA_LEIT.includes(n) ? "livre" : "confirmar");
-  async function salvar(novo) { setCfg(novo); const { error } = await sb.from("config_ia").update({ ferramentas: novo.ferramentas, limite_dia: novo.limite_dia, atualizado_em: new Date().toISOString() }).eq("id", 1); if (error) a.notify(error.message, true); }
+  async function salvar(novo) { setCfg(novo); const { error } = await sb.from("config_ia").update({ ferramentas: novo.ferramentas, limite_dia: novo.limite_dia, instrucoes: novo.instrucoes ?? null, atualizado_em: new Date().toISOString() }).eq("id", 1); if (error) a.notify(error.message, true); else if (novo.instrucoes !== cfg.instrucoes) a.notify("Instruções salvas"); }
   const setPol = (n, v) => salvar({ ...cfg, ferramentas: { ...cfg.ferramentas, [n]: v } });
-  const verLog = async () => { const { data } = await sb.from("ia_log").select("*").order("created_at", { ascending: false }).limit(60); setLog(data || []); };
+  const [rel, setRel] = useState(null);
+  const verLog = async () => {
+    const { data } = await sb.from("ia_log").select("*").gte("created_at", new Date(Date.now() - 30 * 864e5).toISOString()).order("created_at", { ascending: false }).limit(1000);
+    const l = data || []; setLog(l.slice(0, 80));
+    const acoes = {}; l.forEach(x => (x.ferramentas || []).forEach(f => { acoes[f.ferramenta] = (acoes[f.ferramenta] || 0) + 1; }));
+    setRel({ total: l.length, pessoas: new Set(l.map(x => x.user_id)).size, conversas: new Set(l.map(x => x.conversa_id).filter(Boolean)).size,
+      bom: l.filter(x => x.nota === 1).length, ruim: l.filter(x => x.nota === -1), erros: l.filter(x => x.erro).length,
+      acoes: Object.entries(acoes).sort((p, q) => q[1] - p[1]).slice(0, 8) });
+  };
   if (!cfg) return null;
   return html`<div class="card"><h3>O que a IA pode fazer</h3>
     <div class="mut" style="margin-bottom:8px">Vale para todos. <b>Livre</b>: faz na hora. <b>Confirmar</b>: a IA só prepara e a pessoa aperta "Confirmar". <b>Bloqueado</b>: a IA não faz. A IA sempre age com as permissões de quem está usando — um líder não consegue, pela IA, nada que não consiga pelo app.</div>
     ${IA_FERR.map(([grupo, l]) => html`<div key=${grupo} style="margin-top:8px"><div class="mut" style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px">${grupo}</div>
       ${l.map(([n, rot]) => html`<div class="row between" key=${n} style="padding:5px 0;border-bottom:1px solid var(--borda);gap:8px"><span style="font-size:14px">${rot}</span>
         <div class="seg mini" style="margin:0">${["livre", "confirmar", "bloqueado"].map(v => html`<button type="button" key=${v} class=${pol(n) === v ? "on" : ""} onClick=${() => setPol(n, v)}>${v === "livre" ? "Livre" : v === "confirmar" ? "Confirmar" : "Bloqueado"}</button>`)}</div></div>`)}</div>`)}
+    <label style="margin-top:14px">Instruções da igreja para o assistente</label>
+    <textarea rows="5" defaultValue=${cfg.instrucoes || ""} onBlur=${e => e.target.value !== (cfg.instrucoes || "") && salvar({ ...cfg, instrucoes: e.target.value })}
+      placeholder=${"Coisas que a IA deve sempre saber. Ex.:\n- Culto de sábado começa 08:45 (Escola Sabatina 09:00, Culto Divino 10:00)\n- Hino inicial tem 5 minutos\n- Mensagem musical sempre 5 minutos"}></textarea>
+    <div class="dica">Use o relatório abaixo para ver onde a IA erra e escreva aqui a regra certa — ela passa a seguir em todas as conversas.</div>
     <label style="margin-top:12px">Limite de mensagens por pessoa por dia</label>
     <input type="number" min="1" max="1000" value=${cfg.limite_dia} onChange=${e => salvar({ ...cfg, limite_dia: Math.max(1, +e.target.value || 60) })} style="max-width:120px" />
-    <div style="margin-top:12px">${log === null ? html`<button class="lnk" onClick=${verLog}>ver histórico do que a IA fez</button>` : html`<h3 style="margin-top:6px">Histórico</h3>
+    <div style="margin-top:12px">${log === null ? html`<button class="lnk" onClick=${verLog}>ver relatório e histórico do assistente</button>` : html`
+      ${rel && html`<h3 style="margin-top:6px">Últimos 30 dias</h3>
+        <div class="iarel"><div><b>${rel.total}</b>mensagens</div><div><b>${rel.conversas}</b>conversas</div><div><b>${rel.pessoas}</b>pessoas</div><div><b>${rel.bom}</b>👍</div><div><b>${rel.ruim.length}</b>👎</div><div><b>${rel.erros}</b>erros</div></div>
+        ${rel.acoes.length > 0 && html`<div class="mut" style="font-size:13px;margin-top:6px">Mais usado: ${rel.acoes.map(([n, q]) => n.replace(/_/g, " ") + " (" + q + ")").join(" · ")}</div>`}
+        ${rel.ruim.length > 0 && html`<div style="margin-top:10px"><b>Respostas marcadas como ruins</b> <span class="mut">— viram regras nas instruções acima</span>
+          ${rel.ruim.slice(0, 15).map(x => html`<div key=${x.id} style="padding:6px 0;border-top:1px solid var(--borda);font-size:13px"><div><b>Pedido:</b> ${x.pergunta}</div>${x.comentario && html`<div style="color:var(--err)"><b>O que faltou:</b> ${x.comentario}</div>`}<div class="mut"><b>Resposta:</b> ${(x.resposta || "").slice(0, 300)}</div></div>`)}</div>`}`}
+      <h3 style="margin-top:12px">Histórico</h3>
       ${log.length === 0 && html`<div class="mut">Nada ainda.</div>`}
       ${log.map(x => html`<div key=${x.id} style="padding:6px 0;border-top:1px solid var(--borda);font-size:13px">
         <div class="mut" style="font-size:11.5px">${new Date(x.created_at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} · ${a.nome(x.user_id)} · ${x.modelo}</div>
@@ -2875,6 +2895,7 @@ const ICO = {
   conversa: "M4 12h1 M8 9v6 M12 5v14 M16 8v8 M20 11v2",
   fechar: "M6 6l12 12 M18 6L6 18",
   enviar: "M4 12l16-8-6 16-2-7z M12 13l8-9",
+  joinha: "M7 10v11 M3 10h4v11H3z M7 10l4-7a2 2 0 0 1 3.2 2.2L13 10h6a2 2 0 0 1 2 2.4l-1.5 7A2 2 0 0 1 17.6 21H7",
 };
 const Ico = ({ n, s = 20 }) => html`<svg width=${s} height=${s} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n].split(" M").map((d, i) => html`<path key=${i} d=${(i ? "M" : "") + d} />`)}</svg>`;
 
@@ -2887,6 +2908,8 @@ function Assistente() {
   const [ouvindo, setOuvindo] = useState(false);
   const [falar, setFalar] = useState(() => { try { return localStorage.getItem("iaFalar") === "1"; } catch (e) { return false; } });
   const [conversa, setConversa] = useState(false);
+  const [convId, setConvId] = useState(() => { try { return sessionStorage.getItem("iaConv") || crypto.randomUUID(); } catch (e) { return crypto.randomUUID(); } });
+  useEffect(() => { try { sessionStorage.setItem("iaConv", convId); } catch (e) {} }, [convId]);
   useEffect(() => { try { sessionStorage.setItem("iaMsgs", JSON.stringify(msgs.slice(-30))); } catch (e) {} fimRef.current && fimRef.current.scrollIntoView({ block: "end" }); }, [msgs, aberto, busy]);
   if (!a.isLider) return null;
   async function enviar(texto, extras) {
@@ -2897,8 +2920,8 @@ function Assistente() {
     try {
       const arquivos = await Promise.all(anex.map(async x => ({ nome: x.nome, tipo: x.tipo, base64: await lerBase64(x.file) })));
       if (!extras) setArqs([]);
-      const r = await fnIA({ mensagens: lista.map(m => ({ role: m.role, text: m.text })), arquivos });
-      setMsgs(m => [...m, { role: "assistant", text: r.texto || "(sem resposta)", acoes: r.acoes, pend: r.pendentes }]);
+      const r = await fnIA({ mensagens: lista.map(m => ({ role: m.role, text: m.text })), arquivos, conversa_id: convId, tela: location.hash.slice(1, 40) });
+      setMsgs(m => [...m, { role: "assistant", text: r.texto || "(sem resposta)", acoes: r.acoes, pend: r.pendentes, logId: r.id }]);
       if (falar || conversaRef.current) dizer(r.texto || "", r.pendentes);
       if (r.acoes && r.acoes.length) a.load();
     } catch (e) { setMsgs(m => [...m, { role: "assistant", text: "⚠ " + e.message, erro: true }]); }
@@ -2937,6 +2960,12 @@ function Assistente() {
   }
   const alternaConversa = () => { const v = !conversa; setConversa(v); conversaRef.current = v; if (v) microfone(); else { pararRef.current && pararRef.current(); window.speechSynthesis && speechSynthesis.cancel(); } };
   const alternaFalar = () => { const v = !falar; setFalar(v); try { localStorage.setItem("iaFalar", v ? "1" : "0"); } catch (e) {} if (!v && window.speechSynthesis) speechSynthesis.cancel(); };
+  async function avaliar(k, nota) {
+    const m = msgs[k]; let com = null;
+    if (nota === -1) { com = prompt("O que ficou ruim ou faltou? (ajuda a melhorar o assistente)"); if (com === null) return; }
+    setMsgs(l => l.map((x, i) => i === k ? { ...x, nota } : x));
+    const { error } = await sb.rpc("ia_avaliar", { p_id: m.logId, p_nota: nota, p_comentario: com }); if (error) a.notify(error.message, true);
+  }
   async function decidir(k, acao) {
     const m = msgs[k]; setBusy(true);
     try {
@@ -2959,7 +2988,7 @@ function Assistente() {
     ${aberto && html`<div class="iap">
       <div class="iah"><b class="row" style="gap:6px;align-items:center"><${Ico} n="brilho" s=${18} /> Assistente</b><span class="row" style="gap:4px;align-items:center">
         <button class=${"ib" + (conversa ? " iaon" : "")} title="Conversa por voz (fala e ouve, sem tocar na tela)" onClick=${alternaConversa}><${Ico} n="conversa" /></button>
-        <button class="ib" title=${falar ? "Parar de ler as respostas" : "Ler as respostas em voz alta"} onClick=${alternaFalar}><${Ico} n=${falar ? "somOn" : "somOff"} /></button>${msgs.length > 0 && html`<button class="lnk" onClick=${() => setMsgs([])}>nova conversa</button>`}<button class="ib" title="Fechar" onClick=${() => setAberto(false)}><${Ico} n="fechar" /></button></span></div>
+        <button class="ib" title=${falar ? "Parar de ler as respostas" : "Ler as respostas em voz alta"} onClick=${alternaFalar}><${Ico} n=${falar ? "somOn" : "somOff"} /></button>${msgs.length > 0 && html`<button class="lnk" onClick=${() => { setMsgs([]); setConvId(crypto.randomUUID()); }}>nova conversa</button>`}<button class="ib" title="Fechar" onClick=${() => setAberto(false)}><${Ico} n="fechar" /></button></span></div>
       <div class="iam" onDragOver=${e => e.preventDefault()} onDrop=${e => { e.preventDefault(); anexar(e.dataTransfer.files); }}>
         ${msgs.length === 0 && html`<div class="mut" style="padding:6px 2px">Peça em linguagem normal — eu monto programação, escala e analiso o culto. Também dá para mandar o PDF ou o print da programação pelo clipe, ou falar pelo microfone.
           <div class="iasug">${sugest.map(s => html`<button key=${s} onClick=${() => enviar(s)}>${s}</button>`)}</div></div>`}
@@ -2967,6 +2996,10 @@ function Assistente() {
           ${m.arqs && m.arqs.length > 0 && html`<div class="iaarq">📎 ${m.arqs.join(", ")}</div>`}
           <div class="iatx">${m.text}</div>
           ${m.acoes && m.acoes.length > 0 && html`<div class="iaac">${m.acoes.map((x, i) => html`<div key=${i}>✓ ${x}</div>`)}</div>`}
+          ${m.logId && html`<div class="iafb">
+            <button class=${m.nota === 1 ? "on" : ""} title="Resposta boa" onClick=${() => avaliar(k, 1)}><${Ico} n="joinha" s=${15} /></button>
+            <button class=${"neg" + (m.nota === -1 ? " on" : "")} title="Resposta ruim" onClick=${() => avaliar(k, -1)}><${Ico} n="joinha" s=${15} /></button>
+            ${m.nota && html`<span class="mut" style="font-size:11.5px">obrigado!</span>`}</div>`}
           ${m.pend && html`<div class="iapend"><div style="font-weight:700;margin-bottom:4px">${m.pend.estado === "feito" ? "✓ Feito" : m.pend.estado === "cancelado" ? "Cancelado" : "Para confirmar:"}</div>
             ${m.pend.itens.map((x, i) => html`<div key=${i}>• ${x}</div>`)}
             ${m.pend.falhas && m.pend.falhas.length > 0 && html`<div style="color:var(--err);margin-top:4px">${m.pend.falhas.map(x => html`<div>⚠ ${x}</div>`)}</div>`}
