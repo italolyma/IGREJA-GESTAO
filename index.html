@@ -1950,9 +1950,9 @@ function VolumeVideos({ onClose }) {
         <div class="mut" style="font-size:12px;margin-top:4px">Mais perto de zero = mais alto. −14 é o padrão do YouTube; −16 a −18 fica mais baixo.</div></details>
     </div>
     <div class="card"><b>Vídeos que já estão no PC</b>
-      <div class="mut" style="margin:4px 0 8px">Ajusta o volume de arquivos que você já tem (mp4, mov, m4a). O original fica guardado na subpasta "_originais".</div>
+      <div class="mut" style="margin:4px 0 8px">Ajusta o volume de arquivos que você já tem (mp4, mov, m4a, mp3, wav). O original fica guardado na subpasta "_originais". Músicas em mp3 ou wav saem em .m4a, com o mesmo nome.</div>
       <button class="btn sec" style="width:100%" disabled=${!!busy} onClick=${ajustar}>Escolher arquivos para ajustar…</button>
-      ${res && html`<div style="margin-top:8px;font-size:13px">${res.length === 0 ? "Nenhum arquivo escolhido." : res.map(r => html`<div key=${r.arquivo}>${r.erro ? "⚠ " + r.arquivo + ": " + r.erro : (r.mudou ? "✓ " : "· ") + r.arquivo + (r.mudou ? " — ajustado" : " — já estava no volume certo")}</div>`)}</div>`}
+      ${res && html`<div style="margin-top:8px;font-size:13px">${res.length === 0 ? "Nenhum arquivo escolhido." : res.map(r => html`<div key=${r.arquivo}>${r.erro ? "⚠ " + r.arquivo + ": " + r.erro : (r.mudou ? "✓ " : "· ") + r.arquivo + (r.mudou ? (r.novo ? " — ajustado e salvo como " + r.novo : " — ajustado") : " — já estava no volume certo")}</div>`)}</div>`}
     </div>
     ${busy && html`<div style="font-weight:600;margin-top:6px">${busy}</div>`}
   </${Sheet}>`;

@@ -128,19 +128,21 @@ async function medirVolume(arq, alvo = -14, pico = -1.5) {
 // devolve true se mexeu no arquivo
 async function igualarVolume(arq, aoProgresso) {
   const v = lerVol();
-  if (/\.(mp3|wav|ogg)$/i.test(arq)) throw new Error("Formato não suportado para ajuste (use mp4 ou m4a)");
   const med = await medirVolume(arq, v.alvo, v.pico);
   if (!isFinite(med.i) || med.i < -70) return false;              // sem áudio / silêncio
   if (Math.abs(med.i - v.alvo) < 0.8 && med.tp <= v.pico + 0.5) return false; // já está no volume
-  const ext = path.extname(arq).toLowerCase(), tmp = arq.slice(0, -ext.length) + ".ajustando" + ext;
+  const ext = path.extname(arq).toLowerCase();
+  // mp3/wav/ogg: este ffmpeg não grava mp3, então o resultado sai em .m4a (mesmo nome), que toca em qualquer lugar
+  const destino = /\.(mp3|wav|ogg|wma|flac)$/i.test(ext) ? arq.slice(0, -ext.length) + ".m4a" : arq;
+  const extD = path.extname(destino), tmp = destino.slice(0, -extD.length) + ".ajustando" + extD;
   const filtro = `loudnorm=I=${v.alvo}:TP=${v.pico}:LRA=11:measured_I=${med.i}:measured_TP=${med.tp}:measured_LRA=${med.lra}:measured_thresh=${med.thresh}:offset=${med.offset}:linear=true:print_format=summary`;
-  const soAudio = /\.(m4a|mp3|aac|wav|ogg|opus)$/i.test(ext);
+  const soAudio = /\.(m4a|mp3|aac|wav|ogg|opus|wma|flac)$/i.test(ext);
   const args = ["-y", "-i", arq, "-map", "0:v?", "-map", "0:a:0", "-c:v", "copy", "-af", filtro, "-ar", "48000", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", tmp];
   if (soAudio) args.splice(args.indexOf("-map"), 2); // sem faixa de vídeo
   try { await rodaFF(args, t => { const m = t.match(/time=(\d+):(\d+):([\d.]+)/); if (m && aoProgresso) aoProgresso(+m[1] * 3600 + +m[2] * 60 + +m[3]); }); }
   catch (e) { try { fs.unlinkSync(tmp); } catch (x) {} throw e; }
-  fs.renameSync(tmp, arq);
-  return true;
+  fs.renameSync(tmp, destino);
+  return destino !== arq ? destino : true;
 }
 ipcMain.handle("vol:config", () => lerVol());
 ipcMain.handle("vol:ativar", (e, ativo) => gravarVol({ ...lerVol(), ativo: !!ativo }));
@@ -157,7 +159,7 @@ ipcMain.handle("vol:referencia", async e => {
 });
 // ajusta arquivos que já estão no PC (o original fica guardado na subpasta "_originais")
 ipcMain.handle("vol:ajustarArquivos", async e => {
-  const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: "Vídeos para igualar o volume", properties: ["openFile", "multiSelections"], filters: [{ name: "Vídeo ou áudio", extensions: ["mp4", "mov", "m4a"] }] });
+  const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { title: "Vídeos para igualar o volume", properties: ["openFile", "multiSelections"], filters: [{ name: "Vídeo ou áudio", extensions: ["mp4", "mov", "m4a", "mp3", "wav", "ogg", "wma", "flac"] }] });
   if (r.canceled) return [];
   const res = [];
   for (const [k, f] of r.filePaths.entries()) {
@@ -167,7 +169,8 @@ ipcMain.handle("vol:ajustarArquivos", async e => {
       const copia = path.join(bk, path.basename(f)); if (!fs.existsSync(copia)) fs.copyFileSync(f, copia);
       const mudou = await igualarVolume(f);
       if (!mudou) fs.unlinkSync(copia);
-      res.push({ arquivo: path.basename(f), mudou });
+      else if (typeof mudou === "string") fs.unlinkSync(f); // virou .m4a; o mp3 original fica em _originais
+      res.push({ arquivo: path.basename(f), mudou: !!mudou, novo: typeof mudou === "string" ? path.basename(mudou) : null });
     } catch (err) { res.push({ arquivo: path.basename(f), erro: err.message }); }
   }
   return res;

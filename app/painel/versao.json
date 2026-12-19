@@ -1,11 +1,11 @@
 {
-  "versao": "1.7.5",
+  "versao": "1.7.6",
   "minimoInstalador": "1.7.0",
-  "novidades": "O volume dos vídeos agora fica salvo no servidor e vale para todos os PCs da mídia.",
+  "novidades": "Ajuste de volume também para músicas em mp3/wav (salvas em .m4a).",
   "arquivos": [
     {
       "nome": "main.js",
-      "sha256": "390b8fad6744dcf2509ca1d42aa60b25c09df12c17a479440791079eb89cd65b"
+      "sha256": "f50aa020b6b49aa1899e14841a3551bec460f8009fdc5777c4df3f3bf4211821"
     },
     {
       "nome": "preload.js",
