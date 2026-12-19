@@ -2132,6 +2132,9 @@ function PainelMidia({ ev, onClose }) {
   const marca = podeMarcar(a);
   const idxR = rodando ? itens.indexOf(rodando) : -1;
   const prox = idxR >= 0 ? itens.slice(idxR + 1).find(i => !i.fim_real) : itens.find(i => !i.inicio_real);
+  // ao abrir (e quando muda a parte atual) rola até a parte em azul; sem parte atual, até a próxima
+  const alvo = atual || (prox && prox.id);
+  useEffect(() => { if (!alvo) return; const t = setTimeout(() => { const el = document.querySelector('.pmi[data-id="' + alvo + '"]'); if (el) el.scrollIntoView({ block: "center", behavior: "smooth" }); }, 150); return () => clearTimeout(t); }, [alvo]);
   async function baixar(x) {
     let u; try { u = await urlArquivo(x, true); } catch (e) { return a.notify(e.message, true); }
     if (!window.open(u, "_blank")) location.href = u;
@@ -2184,7 +2187,7 @@ function PainelMidia({ ev, onClose }) {
         const ok = !!i.fim_real; const k = itens.indexOf(i); const vivo = i.inicio_real && !i.fim_real;
         const real = i.inicio_real && html`<div class="pmreal">${vivo ? "▶ " : "✓ "}${hhmm(i.inicio_real)}${i.fim_real ? "–" + hhmm(i.fim_real) + " (" + minEntre(i.inicio_real, i.fim_real) + " min)" : ""} · ${fmtDif(difPrevisto(prev[k].ini, i.inicio_real))}</div>`;
         return html`<${React.Fragment} key=${i.id}>${cab && html`<div class="pmsec">${i.secao}</div>`}
-          <div class=${"pmi" + (i.id === atual ? " now" : "") + (ok ? " done" : "")}>
+          <div data-id=${i.id} class=${"pmi" + (i.id === atual ? " now" : "") + (ok ? " done" : "")}>
             <div class="pmt">${i.horario || (prev[k].ini ? html`<span style="opacity:.55">${prev[k].ini}</span>` : "—")}</div>
             <div>
               <div class="pmtit">${i.titulo}${resp && html`<span class="pmr"> · ${resp}</span>`}${i.duracao_min ? html`<span class="pmd"> (${i.duracao_min} min)</span>` : ""}</div>
