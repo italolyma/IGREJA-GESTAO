@@ -1,7 +1,7 @@
 {
-  "versao": "1.8.0",
+  "versao": "1.8.1",
   "minimoInstalador": "1.7.0",
-  "novidades": "Realçar a voz automático nos vídeos de fala do YouTube (informativo, minuto profético…). Dá para trocar por vídeo no Painel.",
+  "novidades": "Sem internet: abre a programação salva no PC.",
   "arquivos": [
     {
       "nome": "main.js",
@@ -13,7 +13,7 @@
     },
     {
       "nome": "offline.html",
-      "sha256": "2dcb76d3f71b25a799e7d68e9ba3f3eda460c02fda855fe5293000c81bb2d67e"
+      "sha256": "8fa30c6034c23393b7a4f140a8e7a593fb75d268556c558bc8daf27c0d6f79e1"
     },
     {
       "nome": "build/icon.png",

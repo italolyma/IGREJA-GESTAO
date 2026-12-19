@@ -384,6 +384,8 @@ input,select,textarea{background:#fff;border-color:transparent}
 .relr .atr{color:#c0392b;font-weight:600}.relr .adi{color:#1f8f4e;font-weight:600}
 @media(max-width:600px){.relr{grid-template-columns:1fr 70px 70px;font-size:12px}.relr span:nth-child(4){grid-column:2/4;text-align:right}}
 html.modo-barra,html.modo-barra body{background:transparent!important;overflow:hidden;margin:0}
+.offbar{background:#b45309;color:#fff;text-align:center;font-weight:600;font-size:13.5px;padding:7px 12px;position:sticky;top:0;z-index:60}
+html.modo-barra .offbar{font-size:11.5px;padding:2px 8px}
 html.modo-barra .toast{bottom:4px;font-size:12px;padding:4px 10px}
 .barra{-webkit-app-region:drag;user-select:none;position:fixed;inset:0;display:flex;align-items:center;gap:14px;padding:0 10px 0 16px;background:rgba(15,22,32,.92);color:#fff;border-radius:14px;font-family:Inter,system-ui,sans-serif;font-size:15px;overflow:hidden;box-sizing:border-box;border:1px solid rgba(255,255,255,.12)}
 .barra button{-webkit-app-region:no-drag}
@@ -776,7 +778,12 @@ function App() {
   const [recovery, setRecovery] = useState(false);
   const [pessoal, setPessoal] = useState(false);
   useEffect(() => {
-    sb.auth.getSession().then(({ data }) => setSession(data.session));
+    sb.auth.getSession().then(({ data }) => {
+      if (data.session || navigator.onLine) return setSession(data.session);
+      // sem internet e o acesso venceu: usa o usuário guardado para abrir a programação salva
+      const salvo = lsLe("sb-" + SUPABASE_URL.match(/\/\/([^.]+)/)[1] + "-auth-token", null);
+      setSession(salvo && salvo.user ? { user: salvo.user, offline: true } : null);
+    });
     const { data } = sb.auth.onAuthStateChange((ev, s) => { setSession(s); if (ev === "PASSWORD_RECOVERY") setRecovery(true); });
     return () => data.subscription.unsubscribe();
   }, []);
@@ -888,6 +895,48 @@ function Dispositivos() {
   </div>`;
 }
 
+// ===== Sem internet: a programação fica salva no aparelho e as marcações esperam numa fila =====
+const ehErroRede = e => !navigator.onLine || /fetch|network|load failed|timed? ?out|ECONN|abort/i.test(String((e && (e.message || e)) || ""));
+const lsLe = (k, pad) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : pad; } catch (e) { return pad; } };
+const lsGrava = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+const FILA = "filaMarcacoes";
+// repete no aparelho o que o marcar_item faz no servidor
+function aplicarMarcacao(itens, m) {
+  const it = itens.find(i => i.id === m.id); if (!it) return itens;
+  const t = m.t;
+  return itens.map(i => {
+    if (i.id === m.id) {
+      if (m.acao === "iniciar") return { ...i, inicio_real: t, fim_real: null };
+      if (m.acao === "terminar") return { ...i, fim_real: t, inicio_real: i.inicio_real || t };
+      if (m.acao === "reabrir") return { ...i, fim_real: null };
+      if (m.acao === "desfazer") return { ...i, inicio_real: null, fim_real: null };
+    }
+    if (i.evento_id === it.evento_id) {
+      if (m.acao === "iniciar" && i.inicio_real && !i.fim_real) return { ...i, fim_real: t };
+      if (m.acao === "desfazer" && it.inicio_real && !it.fim_real && i.fim_real === it.inicio_real) return { ...i, fim_real: null };
+    }
+    return i;
+  });
+}
+const comFila = d => { const f = lsLe(FILA, []); return f.length ? { ...d, itens: f.reduce(aplicarMarcacao, d.itens) } : d; };
+let enviandoFila = false;
+async function enviarFila(notify) { // só a janela principal envia (a barra flutuante só guarda)
+  if (enviandoFila || location.hash === "#barra" || !navigator.onLine) return;
+  enviandoFila = true;
+  try {
+    let n = 0;
+    for (;;) {
+      const f = lsLe(FILA, []); if (!f.length) break;
+      const m = f[0];
+      const { error } = await sb.rpc("marcar_item", { p_id: m.id, p_acao: m.acao, p_quando: m.t });
+      if (error && ehErroRede(error)) break; // caiu de novo: tenta depois
+      if (error) notify && notify("Uma marcação feita sem internet não entrou: " + error.message, true); else n++;
+      lsGrava(FILA, lsLe(FILA, []).filter(x => x.k !== m.k));
+    }
+    if (n && notify) notify(n === 1 ? "Internet voltou: 1 marcação enviada" : "Internet voltou: " + n + " marcações enviadas");
+  } finally { enviandoFila = false; }
+}
+
 function Main({ uid }) {
   const [d, setD] = useState(null);
   const [tab, setTab] = useState(() => (location.hash || "#inicio").slice(1));
@@ -898,9 +947,11 @@ function Main({ uid }) {
 
   const tmToast = useRef(null);
   const notify = useCallback((t, err, acao) => { setToast({ t, err, acao }); clearTimeout(tmToast.current); tmToast.current = setTimeout(() => setToast(null), acao ? 10000 : 3200); }, []);
+  const [offline, setOffline] = useState(null); // { salvo: data da cópia } quando está usando a programação salva
   const load = useCallback(async () => {
+    await enviarFila(notify);
     const desde = new Date(Date.now() - 60 * 864e5).toISOString();
-    const q = await Promise.all([
+    const todas = Promise.all([
       sb.from("profiles").select("*").order("nome"),
       sb.from("ministerios").select("*").order("nome"),
       sb.from("ministerio_membros").select("*"),
@@ -915,11 +966,28 @@ function Main({ uid }) {
       sb.from("modelo_funcoes").select("*").order("ordem"),
       sb.from("config").select("*"),
     ]);
-    const err = q.find(r => r.error); if (err) { notify(err.error.message, true); return; }
+    const usarCopia = () => { const c = lsLe("cacheProg", null); if (c && c.uid === uid) { setD(comFila(c.d)); setOffline({ salvo: c.t }); return true; } return false; };
+    // sem resposta rápida (internet caiu): mostra a cópia salva enquanto espera
+    let q = await Promise.race([todas, new Promise(ok => setTimeout(() => ok(null), navigator.onLine ? 8000 : 1000))]);
+    if (!q) { usarCopia(); q = await todas; }
+    const err = q.find(r => r.error);
+    if (err) {
+      if (ehErroRede(err.error) && usarCopia()) return;
+      notify(err.error.message, true); return;
+    }
     const [profiles, ministerios, membros, eventos, escalas, patrimonio, itens, anexos, equipe, modelos, modeloItens, modeloFuncoes, config] = q.map(r => r.data);
-    setD({ profiles: profiles.filter(p => p.papel !== "dispositivo" || p.id === uid), ministerios, membros, eventos, escalas, patrimonio, itens: itens.filter(i => !i.pai_id), subs: itens.filter(i => i.pai_id), anexos, equipe, modelos, modeloItens, modeloFuncoes, pdf: (config && config[0] && config[0].pdf) || {} });
+    const novo = { profiles: profiles.filter(p => p.papel !== "dispositivo" || p.id === uid), ministerios, membros, eventos, escalas, patrimonio, itens: itens.filter(i => !i.pai_id), subs: itens.filter(i => i.pai_id), anexos, equipe, modelos, modeloItens, modeloFuncoes, pdf: (config && config[0] && config[0].pdf) || {} };
+    lsGrava("cacheProg", { uid, t: new Date().toISOString(), d: novo }); // cópia para usar sem internet
+    setOffline(null); setD(comFila(novo));
   }, [notify, uid]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { // internet voltou / outra janela marcou algo sem internet
+    const on = () => load();
+    const st = e => { if (e.key === FILA || e.key === "cacheProg") load(); };
+    addEventListener("online", on); addEventListener("storage", st);
+    return () => { removeEventListener("online", on); removeEventListener("storage", st); };
+  }, [load]);
+  useEffect(() => { if (!offline) return; const t = setInterval(load, 30000); return () => clearInterval(t); }, [offline, load]);
   useEffect(() => { // entrou pelo link de cadastro de uma equipe: vira membro dela
     (async () => {
       const { data: { user } } = await sb.auth.getUser(); if (!user) return;
@@ -945,8 +1013,8 @@ function Main({ uid }) {
     const lidera = mid => isAdmin || d.ministerios.some(m => m.id === mid && m.lider_id === uid);
     const nome = id => (d.profiles.find(p => p.id === id) || {}).nome || "—";
     const run = async (p, ok) => { const { error } = await p; if (error) { notify(error.message, true); return false; } if (ok) notify(ok); await load(); return true; };
-    return { ...d, me, uid, isAdmin, isLider, lidera, nome, run, notify, load, abrirEvento: setEventoAberto, imprimir: setPrintEv, painel: setPainelEv };
-  }, [d, uid, load, notify]);
+    return { ...d, me, uid, isAdmin, isLider, lidera, nome, run, notify, load, offline, abrirEvento: setEventoAberto, imprimir: setPrintEv, painel: setPainelEv };
+  }, [d, uid, load, notify, offline]);
 
   if (!ctx) return html`<div class="empty">Carregando…</div>`;
   const go = t => { location.hash = t; setTab(t); window.scrollTo(0, 0); };
@@ -954,8 +1022,10 @@ function Main({ uid }) {
   const ev = eventoAberto && ctx.eventos.find(e => e.id === eventoAberto);
   const proxEv = ctx.eventos.find(e => new Date(e.inicio) >= Date.now() - 4 * 36e5) || ctx.eventos[ctx.eventos.length - 1];
   const pEv = painelEv ? ctx.eventos.find(e => e.id === painelEv) : (tab === "painel" ? proxEv : null);
-  if (location.hash === "#barra") return html`<${Ctx.Provider} value=${ctx}><${BarraFlutuante} /><${Toast} msg=${toast} /></${Ctx.Provider}>`;
+  const faixaOff = offline && html`<div class="offbar">Sem internet — usando a programação salva às ${hhmm(offline.salvo)}${lsLe(FILA, []).length ? " · " + lsLe(FILA, []).length + " marcação(ões) esperando para enviar" : ""}</div>`;
+  if (location.hash === "#barra") return html`<${Ctx.Provider} value=${ctx}>${faixaOff}<${BarraFlutuante} /><${Toast} msg=${toast} /></${Ctx.Provider}>`;
   return html`<${Ctx.Provider} value=${ctx}>
+    ${faixaOff}
     <div class="top"><h1>IASD · Central de Imperatriz</h1></div>
     <main>
       ${tab === "inicio" && html`<${Inicio} go=${go} />`}
@@ -1905,7 +1975,14 @@ const podeMarcar = a => a.isLider || (a.me && a.me.papel === "dispositivo");
 async function marcar(a, i, acao) {
   // parte já concluída: não recomeça com um toque só (evita apagar o horário real sem querer)
   if (acao === "iniciar" && i.fim_real) return a.notify("Essa parte já foi concluída. Para recomeçar, toque em ↺ primeiro.");
-  const { error } = await sb.rpc("marcar_item", { p_id: i.id, p_acao: acao });
+  const t = new Date().toISOString();
+  const { error } = await Promise.race([sb.rpc("marcar_item", { p_id: i.id, p_acao: acao }),
+    new Promise(ok => setTimeout(() => ok({ error: { message: "network timeout" } }), navigator.onLine ? 8000 : 500))]);
+  if (error && ehErroRede(error)) { // sem internet: guarda e manda quando voltar, com a hora certa
+    lsGrava(FILA, [...lsLe(FILA, []), { k: t + Math.random(), id: i.id, acao, t }]);
+    await a.load();
+    return a.notify("Sem internet: marcação guardada. Envia sozinha quando a internet voltar.");
+  }
   if (error) return a.notify(error.message, true);
   await a.load();
   const nome = (i.titulo || "").slice(0, 40);
@@ -3031,7 +3108,7 @@ function Assistente() {
 // ===== app instalável (celular/computador) =====
 let pedidoInstalar = null;
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); pedidoInstalar = e; dispatchEvent(new Event("podeInstalar")); });
-if ("serviceWorker" in navigator && !window.iasdDispositivo && location.protocol === "https:") addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+if ("serviceWorker" in navigator && location.protocol === "https:") addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 const instalado = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone;
 const ehIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 function InstalarApp({ banner }) {
