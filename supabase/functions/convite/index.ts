@@ -25,7 +25,7 @@ Deno.serve(async req => {
     if (Date.now() > fim) return resp({ erro: "Este evento já passou, o link expirou." }, 410);
 
     const meusAnexos = async () => {
-      const { data } = await sb.from("anexos").select("id,tipo,titulo,url,tamanho,created_at").eq("convite_id", c.id).order("created_at");
+      const { data } = await sb.from("anexos").select("id,tipo,titulo,url,tamanho,created_at,armazenamento").eq("convite_id", c.id).order("created_at");
       return data || [];
     };
     const base = { evento_id: c.evento_id, item_id: c.item_id, convite_id: c.id, enviado_nome: c.nome || "Convidado" };

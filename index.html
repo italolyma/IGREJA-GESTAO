@@ -1501,6 +1501,31 @@ const fnConvite = async body => { const { data, error } = await sb.functions.inv
   if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.erro) m = j.erro; } catch (e) {} throw new Error(m); }
   if (data && data.erro) throw new Error(data.erro); return data; };
 const linkConvite = t => location.origin + location.pathname + "#enviar/" + t;
+// ===== arquivos grandes (acima de 50 MB) vão para o Cloudflare R2 =====
+const LIM_SUPA = 50 * 1048576, LIM_R2 = 150 * 1048576;
+let r2AtivoCache = null;
+const r2Ativo = async () => { if (r2AtivoCache === null) { const { data } = await sb.rpc("r2_ativo"); r2AtivoCache = !!data; } return r2AtivoCache; };
+const fnR2 = async body => { const { data, error } = await sb.functions.invoke("r2", { body });
+  if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.erro) m = j.erro; } catch (e) {} throw new Error(m); }
+  if (data && data.erro) throw new Error(data.erro); return data; };
+function putComProgresso(url, file, aoProgresso) {
+  return new Promise((ok, erro) => { const x = new XMLHttpRequest(); x.open("PUT", url); if (file.type) x.setRequestHeader("Content-Type", file.type);
+    x.upload.onprogress = e => e.lengthComputable && aoProgresso && aoProgresso(Math.round(e.loaded / e.total * 100));
+    x.onload = () => x.status < 300 ? ok() : erro(new Error("Falha no envio (" + x.status + ")")); x.onerror = () => erro(new Error("Falha de conexão no envio")); x.send(file); });
+}
+async function enviarGrande(file, { evento_id, item_id, titulo, convite, aoProgresso }) {
+  if (file.size > LIM_R2) throw new Error(`"${file.name}" tem mais de 150 MB. Mande como link (YouTube, Google Drive).`);
+  if (!(await r2Ativo())) throw new Error(`"${file.name}" tem mais de 50 MB. Para arquivos grandes, o administrador precisa ativar o armazenamento R2 (Perfil → Arquivos grandes). Ou mande como link.`);
+  const u = await fnR2({ acao: "upload", evento_id, convite, nome: file.name, tamanho: file.size });
+  await putComProgresso(u.url, file, aoProgresso);
+  return await fnR2({ acao: "confirmar", evento_id, item_id, convite, chave: u.chave, nome: file.name, titulo: titulo || file.name });
+}
+async function urlArquivo(x, download) {
+  if (x.armazenamento === "r2") return (await fnR2({ acao: "baixar", id: x.id, download: !!download })).url;
+  const { data, error } = await sb.storage.from("anexos").createSignedUrl(x.storage_path, 3600, download ? { download: x.titulo } : undefined);
+  if (error) throw error; return data.signedUrl;
+}
+
 const ACEITA_ARQ = "audio/*,video/*,image/*,application/pdf,.pdf,.mp3,.m4a,.wav,.aac,.ogg,.wma,.flac,.mp4,.mov,.mkv,.webm,.avi,.wmv,.ppt,.pptx,.pps,.ppsx,.key,.odp,.doc,.docx,.xls,.xlsx,.txt,.zip,.jpg,.jpeg,.png,.gif,.webp";
 function EnviarConvidado({ token }) {
   const [d, setD] = useState(null); const [erro, setErro] = useState("");
@@ -1520,6 +1545,7 @@ function EnviarConvidado({ token }) {
         let r;
         for (const [k, file] of files.entries()) {
           setBusy(`Enviando ${k + 1} de ${files.length}…`);
+          if (file.size > LIM_SUPA) { await enviarGrande(file, { convite: token, titulo: files.length === 1 && titulo.trim() ? titulo.trim() : file.name, aoProgresso: p => setBusy(`Enviando ${k + 1} de ${files.length}… ${p}%`) }); r = await fnConvite({ acao: "ver", token }); continue; }
           const u = await fnConvite({ acao: "upload", token, nome: file.name, tamanho: file.size });
           const up = await sb.storage.from("anexos").uploadToSignedUrl(u.path, u.token, file, { contentType: file.type || undefined });
           if (up.error) throw up.error;
@@ -1533,7 +1559,7 @@ function EnviarConvidado({ token }) {
   }
   async function remover(x) {
     if (!confirm(`Tirar "${x.titulo}"?`)) return;
-    try { const r = await fnConvite({ acao: "remover", token, id: x.id }); setD({ ...d, anexos: r.anexos }); } catch (err) { setMsg("⚠ " + err.message); }
+    try { if (x.armazenamento === "r2") { await fnR2({ acao: "remover", convite: token, id: x.id }); setD({ ...d, anexos: d.anexos.filter(y => y.id !== x.id) }); } else { const r = await fnConvite({ acao: "remover", token, id: x.id }); setD({ ...d, anexos: r.anexos }); } } catch (err) { setMsg("⚠ " + err.message); }
   }
   const quando = d && new Date(d.evento.inicio).toLocaleString("pt-BR", { weekday: "long", day: "2-digit", month: "long", hour: "2-digit", minute: "2-digit" });
   return html`<div class="cvw">
@@ -1547,7 +1573,7 @@ function EnviarConvidado({ token }) {
       </div>
       <form class="card" onSubmit=${enviar}>
         <div class="seg" style="margin-top:0"><button type="button" class=${tipo === "arquivo" ? "on" : ""} onClick=${() => setTipo("arquivo")}>📎 Arquivo</button><button type="button" class=${tipo === "link" ? "on" : ""} onClick=${() => setTipo("link")}>🔗 Link</button></div>
-        ${tipo === "arquivo" ? html`<label>Slides, vídeo, música, imagem ou PDF (até 50 MB cada)</label><input type="file" multiple required accept=${ACEITA_ARQ} onChange=${e => setFiles([...e.target.files])} />`
+        ${tipo === "arquivo" ? html`<label>Slides, vídeo, música, imagem ou PDF (até 150 MB cada)</label><input type="file" multiple required accept=${ACEITA_ARQ} onChange=${e => setFiles([...e.target.files])} />`
           : html`<label>Link do YouTube, Google Drive, Spotify…</label><input required value=${url} onInput=${e => setUrl(e.target.value)} placeholder="https://" inputmode="url" />
             ${yt && html`<label>Vai usar</label><div class="seg" style="margin:0"><button type="button" class=${formato === "video" ? "on" : ""} onClick=${() => setFormato("video")}>🎬 Vídeo</button><button type="button" class=${formato === "audio" ? "on" : ""} onClick=${() => setFormato("audio")}>🎵 Só o áudio</button></div>`}`}
         ${(tipo === "link" || files.length <= 1) && html`<label>Descrição (opcional)</label><input value=${titulo} onInput=${e => setTitulo(e.target.value)} placeholder="Ex.: Playback, Slides da pregação" />`}
@@ -1600,12 +1626,11 @@ function AnexoLinha({ x }) {
   const a = useApp();
   async function abrir() {
     if (x.tipo === "link") return;
-    const { data, error } = await sb.storage.from("anexos").createSignedUrl(x.storage_path, 3600);
-    if (error) return a.notify(error.message, true);
-    window.open(data.signedUrl, "_blank");
+    try { window.open(await urlArquivo(x), "_blank"); } catch (e) { a.notify(e.message, true); }
   }
   async function remover() {
     if (!confirm(`Remover "${x.titulo}"?`)) return;
+    if (x.armazenamento === "r2") { try { await fnR2({ acao: "remover", id: x.id }); a.notify("Removido"); a.load(); } catch (e) { a.notify(e.message, true); } return; }
     if (x.storage_path) await sb.storage.from("anexos").remove([x.storage_path]);
     a.run(sb.from("anexos").delete().eq("id", x.id), "Removido");
   }
@@ -1621,6 +1646,7 @@ function AnexoLinha({ x }) {
 const ehLinkYouTube = u => /^(https?:\/\/)?([a-z]+\.)?(youtube\.com|youtu\.be)\//i.test(u || "") && !/\/(@|channel\/|c\/|user\/|playlist)/i.test(u);
 const IDIOMAS = { pt: "PT", original: "original", en: "EN", es: "ES" };
 function AnexoForm({ ev, itemId, onClose }) {
+  const [pct, setPct] = useState("");
   const a = useApp();
   const [tipo, setTipo] = useState("link");
   const [titulo, setTitulo] = useState(""); const [url, setUrl] = useState("");
@@ -1637,6 +1663,7 @@ function AnexoForm({ ev, itemId, onClose }) {
         if (error) throw error;
       } else {
         for (const file of files) {
+          if (file.size > LIM_SUPA) { await enviarGrande(file, { evento_id: ev.id, item_id: itemId, titulo: files.length === 1 && titulo.trim() ? titulo.trim() : file.name, aoProgresso: p => setPct(file.name + ": " + p + "%") }); continue; }
           const limpo = file.name.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w.\-]+/g, "_");
           const path = `${ev.id}/${crypto.randomUUID()}-${limpo}`;
           const up = await sb.storage.from("anexos").upload(path, file, { contentType: file.type || undefined });
@@ -1653,7 +1680,7 @@ function AnexoForm({ ev, itemId, onClose }) {
     <div class="seg"><button class=${tipo === "link" ? "on" : ""} onClick=${() => setTipo("link")}>🔗 Link</button><button class=${tipo === "arquivo" ? "on" : ""} onClick=${() => setTipo("arquivo")}>📎 Arquivo</button></div>
     <form class="card" onSubmit=${enviar}>
       ${tipo === "link" ? html`<label>Link (YouTube, Drive, Spotify…)</label><input required value=${url} onInput=${e => setUrl(e.target.value)} placeholder="https://" inputmode="url" />` :
-        html`<label>Arquivos (até 50 MB cada — slides, PDF, áudio, vídeo, imagem)</label><div class="dica" style="margin:-2px 0 6px">Os arquivos são apagados do servidor 15 dias depois do culto (links ficam).</div><input type="file" multiple required accept=${ACEITA_ARQ} onChange=${e => setFiles([...e.target.files])} />
+        html`<label>Arquivos (até 150 MB cada — slides, PDF, áudio, vídeo, imagem)</label><div class="dica" style="margin:-2px 0 6px">Os arquivos são apagados do servidor 15 dias depois do culto (links ficam).</div><input type="file" multiple required accept=${ACEITA_ARQ} onChange=${e => setFiles([...e.target.files])} />
         ${files.length > 0 && html`<div class="mut" style="margin-top:4px">${files.length} arquivo(s) · ${kb(files.reduce((s, f) => s + f.size, 0))}</div>`}`}
       ${tipo === "link" && yt && html`<label>No programa da mídia, baixar como</label>
         <div class="seg" style="margin:0"><button type="button" class=${formato === "video" ? "on" : ""} onClick=${() => setFormato("video")}>🎬 Vídeo</button><button type="button" class=${formato === "audio" ? "on" : ""} onClick=${() => setFormato("audio")}>🎵 Só áudio</button></div>
@@ -1663,7 +1690,8 @@ function AnexoForm({ ev, itemId, onClose }) {
         <div class="mut" style="font-size:13px;margin-top:4px">Alguns vídeos do YouTube têm dublagem em vários idiomas. Se não houver o idioma escolhido, vem o áudio original.</div>`}
       ${(tipo === "link" || files.length <= 1) && html`<label>Nome (opcional)</label><input value=${titulo} onInput=${e => setTitulo(e.target.value)} placeholder=${tipo === "link" ? "Ex.: Playback do louvor" : "Ex.: Slides do sermão"} />`}
       <button class="btn" style="width:100%;margin-top:14px" disabled=${busy || (tipo === "arquivo" && files.length === 0)}>${busy ? "Enviando…" : "Enviar"}</button>
-    </form>
+    ${pct && busy && html`<div class="mut" style="margin-top:6px">Enviando ${pct}</div>`}
+      </form>
   </${Sheet}>`;
 }
 
@@ -1777,8 +1805,9 @@ async function exportarLouvorJA(a, ev, progresso, simular) {
       }
     }
     progresso && progresso("Baixando " + feitos + " de " + totalArq + ": " + x.titulo);
-    const { data, error } = await sb.storage.from("anexos").download(x.storage_path);
-    if (error) throw new Error("Falha ao baixar " + x.titulo + ": " + error.message);
+    let data;
+    if (x.armazenamento === "r2") { const r = await fetch(await urlArquivo(x)); if (!r.ok) throw new Error("Falha ao baixar " + x.titulo); data = await r.blob(); }
+    else { const r = await sb.storage.from("anexos").download(x.storage_path); if (r.error) throw new Error("Falha ao baixar " + x.titulo + ": " + r.error.message); data = r.data; }
     const nome = nomeArq(x.titulo);
     zip.file("arquivos/" + nome, data, { binary: true, compression: "STORE" });
     return { id: novoId(), tipo: "arquivo", item: tit, cor: corL, subtipo: "arq", subitem: "Arquivo " + nome, dir: "arquivos\\" + nome, dir_info: "L" };
@@ -1977,9 +2006,8 @@ function PainelMidia({ ev, onClose }) {
   const idxR = rodando ? itens.indexOf(rodando) : -1;
   const prox = idxR >= 0 ? itens.slice(idxR + 1).find(i => !i.fim_real) : itens.find(i => !i.inicio_real);
   async function baixar(x) {
-    const { data, error } = await sb.storage.from("anexos").createSignedUrl(x.storage_path, 3600, { download: x.titulo });
-    if (error) return a.notify(error.message, true);
-    if (!window.open(data.signedUrl, "_blank")) location.href = data.signedUrl;
+    let u; try { u = await urlArquivo(x, true); } catch (e) { return a.notify(e.message, true); }
+    if (!window.open(u, "_blank")) location.href = u;
   }
   const ajustar = async (x, formato, idioma) => { const { error } = await sb.rpc("ajustar_link", { p_id: x.id, p_formato: formato, p_idioma: idioma }); if (error) a.notify(error.message, true); else { a.notify(formato === "audio" ? "Vai baixar só o áudio" : "Vai baixar o vídeo"); a.load(); } };
   const linkYT = x => html`<span key=${x.id} class="pmyt">
@@ -2976,6 +3004,47 @@ function ConfigArquivos() {
     <div class="row" style="gap:8px;align-items:center">Apagar <input type="number" min="1" max="365" value=${dias} onChange=${e => salvar(e.target.value)} style="max-width:80px" /> dias depois do culto</div></div>`;
 }
 
+function ConfigR2() {
+  const a = useApp();
+  const [st, setSt] = useState(null); const [f, setF] = useState({ conta: "", chave: "", segredo: "", bucket: "iasd-anexos" });
+  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(""); const [corsManual, setCorsManual] = useState(false);
+  const carregar = async () => { const { data } = await sb.rpc("r2_status"); setSt(data || {}); if (data?.conta) setF(x => ({ ...x, conta: data.conta, bucket: data.bucket || x.bucket })); };
+  useEffect(() => { carregar(); }, []);
+  async function salvar(e) {
+    e.preventDefault(); setBusy(true); setMsg(""); setCorsManual(false);
+    const { error } = await sb.rpc("r2_definir", { p_conta: f.conta, p_chave: f.chave, p_segredo: f.segredo, p_bucket: f.bucket });
+    if (error) { setBusy(false); return setMsg("⚠ " + error.message); }
+    r2AtivoCache = null; setF({ ...f, chave: "", segredo: "" }); await carregar();
+    try { await fnR2({ acao: "configurar" }); setMsg("✓ Funcionando! Arquivos acima de 50 MB (até 150 MB) vão para o R2."); }
+    catch (err) { setMsg("⚠ " + err.message); if (/recusou|403|Access/i.test(err.message)) setCorsManual(true); }
+    setBusy(false);
+  }
+  const corsJson = `[\n  {\n    "AllowedOrigins": ["*"],\n    "AllowedMethods": ["PUT", "GET", "HEAD"],\n    "AllowedHeaders": ["*"],\n    "ExposeHeaders": ["ETag"],\n    "MaxAgeSeconds": 3600\n  }\n]`;
+  if (!st) return null;
+  return html`<div class="card"><h3>Arquivos grandes (Cloudflare R2)</h3>
+    ${st.configurado ? html`<div style="margin-bottom:8px">✓ Ativo · bucket <b>${st.bucket}</b> · chave ••••${st.final}</div>` : html`<div class="mut" style="margin-bottom:8px">Desligado: o limite é 50 MB por arquivo. Com o R2, vai até 150 MB (e continua apagando depois de 15 dias).</div>`}
+    <details ${st.configurado ? "" : "open"}><summary class="mut" style="cursor:pointer">${st.configurado ? "trocar configuração" : "como ativar"}</summary>
+      <ol style="font-size:13.5px;padding-left:18px;margin:8px 0">
+        <li>No painel do Cloudflare (mesma conta do site): <b>R2 Object Storage</b> → ativar.</li>
+        <li><b>Create bucket</b> com o nome <b>iasd-anexos</b>.</li>
+        <li><b>Manage API tokens</b> → <b>Create API token</b> → permissão <b>Object Read & Write</b>, só nesse bucket. Copie o <b>Access Key ID</b> e o <b>Secret Access Key</b>.</li>
+        <li>O <b>Account ID</b> aparece na página do R2 (ou na URL do painel).</li>
+        <li>Cole tudo aqui embaixo e salve.</li>
+      </ol>
+      <form onSubmit=${salvar}>
+        <label>Account ID</label><input required value=${f.conta} onInput=${e => setF({ ...f, conta: e.target.value })} autocomplete="off" />
+        <label>Bucket</label><input required value=${f.bucket} onInput=${e => setF({ ...f, bucket: e.target.value })} autocomplete="off" />
+        <label>Access Key ID ${st.configurado ? html`<span class="opc">(em branco = manter)</span>` : ""}</label><input type="password" value=${f.chave} onInput=${e => setF({ ...f, chave: e.target.value })} autocomplete="off" />
+        <label>Secret Access Key ${st.configurado ? html`<span class="opc">(em branco = manter)</span>` : ""}</label><input type="password" value=${f.segredo} onInput=${e => setF({ ...f, segredo: e.target.value })} autocomplete="off" />
+        <div class="dica" style="margin-top:6px">As chaves ficam guardadas só no servidor; ninguém lê de volta pelo app.</div>
+        <button class="btn" style="width:100%;margin-top:10px" disabled=${busy}>${busy ? "Testando…" : "Salvar e testar"}</button>
+      </form></details>
+    ${msg && html`<div style="margin-top:8px;font-weight:600;color:${msg[0] === "⚠" ? "var(--err)" : "var(--ok)"}">${msg}</div>`}
+    ${corsManual && html`<div class="mut" style="font-size:13px;margin-top:6px">A chave não tem permissão para configurar o bucket — faça este passo à mão: no bucket <b>iasd-anexos</b> → <b>Settings</b> → <b>CORS Policy</b> → <b>Add/Edit</b>, cole o texto abaixo e salve. Depois toque em "Salvar e testar" de novo.</div>
+      <textarea readonly rows="9" style="font-family:monospace;font-size:12px;margin-top:6px" onFocus=${e => e.target.select()}>${corsJson}</textarea>`}
+  </div>`;
+}
+
 function Perfil() {
   const a = useApp();
   const [f, setF] = useState({ nome: a.me.nome, telefone: a.me.telefone || "" });
@@ -2994,6 +3063,7 @@ function Perfil() {
     ${apar && html`<${AparenciaForm} onClose=${() => setApar(false)} />`}
     <${InstalarApp} />
     ${a.isAdmin && html`<${ConfigArquivos} />`}
+    ${a.isAdmin && html`<${ConfigR2} />`}
     ${a.isAdmin && html`<${ConfigIA} />`}
     ${a.isAdmin && html`<${RegrasIA} />`}
     ${a.isLider && html`<${ConectarMCP} />`}
