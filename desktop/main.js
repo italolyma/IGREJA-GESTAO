@@ -144,6 +144,8 @@ async function igualarVolume(arq, aoProgresso) {
 }
 ipcMain.handle("vol:config", () => lerVol());
 ipcMain.handle("vol:ativar", (e, ativo) => gravarVol({ ...lerVol(), ativo: !!ativo }));
+// configuração que veio do servidor (vale para todos os PCs)
+ipcMain.handle("vol:salvar", (e, c) => { const a = parseFloat(c?.alvo), pk = parseFloat(c?.pico); return gravarVol({ ...lerVol(), ativo: c?.ativo !== false, ...(isFinite(a) ? { alvo: Math.max(-30, Math.min(-8, a)) } : {}), ...(isFinite(pk) ? { pico: Math.max(-9, Math.min(0, pk)) } : {}), referencia: c?.referencia || null }); });
 ipcMain.handle("vol:alvo", (e, alvo) => { const a = Math.max(-30, Math.min(-8, parseFloat(alvo))); if (!isFinite(a)) throw new Error("Valor inválido"); return gravarVol({ ...lerVol(), alvo: Math.round(a * 10) / 10, referencia: null }); });
 // escolhe um vídeo de referência (ex.: Provai e Vede) e passa a usar o volume dele como alvo
 ipcMain.handle("vol:referencia", async e => {

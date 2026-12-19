@@ -1,15 +1,15 @@
 {
-  "versao": "1.7.4",
+  "versao": "1.7.5",
   "minimoInstalador": "1.7.0",
-  "novidades": "Volume igual em todos os vídeos: o programa ajusta o som de cada vídeo baixado para o volume de um vídeo de referência (ex.: Provai e Vede). Painel → 🔊 Volume.",
+  "novidades": "O volume dos vídeos agora fica salvo no servidor e vale para todos os PCs da mídia.",
   "arquivos": [
     {
       "nome": "main.js",
-      "sha256": "6808b7181b5698a64c9e705cf49a1935992ea25b0d8d08155fa2bb883055b00b"
+      "sha256": "390b8fad6744dcf2509ca1d42aa60b25c09df12c17a479440791079eb89cd65b"
     },
     {
       "nome": "preload.js",
-      "sha256": "b40094887ea043e67ad0fcecfb7b909f30f0ccd3088a21e4bc3c97aa451909d2"
+      "sha256": "cab74513f57405d7fa40bdd823ed941c0aa07a9c467db32c5b477fba46fc3f05"
     },
     {
       "nome": "offline.html",

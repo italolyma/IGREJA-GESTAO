@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld("iasdDispositivo", {
   volume: {
     config: () => ipcRenderer.invoke("vol:config"),
     ativar: ativo => ipcRenderer.invoke("vol:ativar", ativo),
+    salvar: cfg => ipcRenderer.invoke("vol:salvar", cfg),
     definirAlvo: lufs => ipcRenderer.invoke("vol:alvo", lufs),
     escolherReferencia: () => ipcRenderer.invoke("vol:referencia"),
     ajustarArquivos: () => ipcRenderer.invoke("vol:ajustarArquivos"),
