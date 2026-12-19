@@ -368,7 +368,10 @@ input,select,textarea{background:#fff;border-color:transparent}
 .raphr{position:relative}.raphr .prev{position:absolute;right:28px;top:50%;transform:translateY(-50%);border:0;background:#eef2fb;color:var(--azul);font-size:12px;font-weight:600;border-radius:6px;padding:2px 6px;cursor:pointer}
 .cd{position:relative}
 .cd.ev::after{content:"";position:absolute;bottom:13%;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:currentColor}
-.pmlive{position:sticky;top:62px;z-index:2;display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:10px 18px;background:#fff8e6;border-bottom:1px solid #ecdcae;font-size:15px}
+.pmtopo{position:sticky;top:0;z-index:3}.pmtopo .pmh{position:static}
+.pmacoes{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.pmdia{font-weight:400;color:#7b7a75;font-size:15px;font-family:Inter,sans-serif}
+.pmlive{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:10px 18px;background:#fff8e6;border-bottom:1px solid #ecdcae;font-size:15px}
 .pmlive .tm{font-variant-numeric:tabular-nums;font-weight:700;font-size:20px;margin-left:8px}
 .pmlive .estouro{color:#c0392b;font-weight:700}
 .ao{color:#c0392b;font-weight:800;font-size:12px;letter-spacing:.06em}
@@ -377,6 +380,21 @@ input,select,textarea{background:#fff;border-color:transparent}
 .pmbt{display:flex;flex-direction:column;gap:6px;align-items:center}
 .pmok.on{background:#c0392b;border-color:#c0392b;color:#fff;font-size:14px}
 .pmok.ro{display:flex;align-items:center;justify-content:center;cursor:default}
+@media (max-width:820px){
+  .pmh{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:10px 14px 8px}
+  .pmh h2{min-width:0;font-size:18px;line-height:1.2}
+  .pmtt{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pmdia{display:block;font-size:13px}.pmsep{display:none}
+  .pmclock{font-size:26px;line-height:1}
+  .pmacoes{grid-column:1/-1;flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px}
+  .pmacoes::-webkit-scrollbar{display:none}
+  .pmacoes .pmf{padding:7px 12px;font-size:13px;white-space:nowrap;flex:none}
+  .pmlive{display:grid;grid-template-columns:1fr;gap:6px;padding:8px 14px;font-size:14px}
+  .pmlive .tm{font-size:18px}
+  .pmlv2{display:block;font-size:12.5px}
+  .pmprox{display:none}
+  .pmf.go,.pmlive>.pmf{margin:0;width:100%;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
 .pmun{border:0;background:none;color:#9a9890;cursor:pointer;font-size:16px;padding:0}
 .livebar{cursor:pointer;background:#fff8e6;border:1px solid #ecdcae}
 .relr{display:grid;grid-template-columns:1fr 96px 96px 84px;gap:8px;padding:6px 0;border-top:1px solid var(--borda);font-size:13px}
@@ -385,6 +403,7 @@ input,select,textarea{background:#fff;border-color:transparent}
 @media(max-width:600px){.relr{grid-template-columns:1fr 70px 70px;font-size:12px}.relr span:nth-child(4){grid-column:2/4;text-align:right}}
 html.modo-barra,html.modo-barra body{background:transparent!important;overflow:hidden;margin:0}
 .offbar{background:#b45309;color:#fff;text-align:center;font-weight:600;font-size:13.5px;padding:7px 12px;position:sticky;top:0;z-index:60}
+body:has(.offbar) .pm{top:31px}
 html.modo-barra .offbar{font-size:11.5px;padding:2px 8px}
 html.modo-barra .toast{bottom:4px;font-size:12px;padding:4px 10px}
 .barra{-webkit-app-region:drag;user-select:none;position:fixed;inset:0;display:flex;align-items:center;gap:14px;padding:0 10px 0 16px;background:rgba(15,22,32,.92);color:#fff;border-radius:14px;font-family:Inter,system-ui,sans-serif;font-size:15px;overflow:hidden;box-sizing:border-box;border:1px solid rgba(255,255,255,.12)}
@@ -2129,9 +2148,10 @@ function PainelMidia({ ev, onClose }) {
     html`<button key=${x.id} class="pmf" onClick=${() => baixar(x)}>⬇ ${x.titulo} ${x.tamanho ? "· " + kb(x.tamanho) : ""}</button>`)}</div>`;
   let sec = null;
   return html`<div class="pm">
-    <div class="pmh">
-      <h2>${ev.titulo} <span style="font-weight:400;color:#7b7a75;font-size:15px;font-family:Inter,sans-serif">· ${fmtDia(ev.inicio)}</span></h2>
+    <div class="pmtopo"><div class="pmh">
+      <h2><span class="pmtt">${ev.titulo}</span> <span class="pmdia"><span class="pmsep">· </span>${fmtDia(ev.inicio)}</span></h2>
       <div class="pmclock">${hm}</div>
+      <div class="pmacoes">
       ${window.iasdDispositivo && window.iasdDispositivo.volume && html`<button class="pmf fx" title="Deixa todos os vídeos com o mesmo volume" onClick=${() => setVolAberto(true)}>🔊 Volume</button>`}
       ${window.iasdDispositivo && window.iasdDispositivo.alternarBarra && html`<button class="pmf fx" title="Barra que fica por cima das outras janelas (Ctrl+Shift+B)" onClick=${() => window.iasdDispositivo.alternarBarra()}>▭ Barra flutuante</button>`}
       <button class="pmf fx" title="Mostra as linhas que vão para o Louvor JA" onClick=${async () => setPrevia(await exportarLouvorJA(a, ev, null, true))}>👁 Prévia da liturgia</button>
@@ -2139,17 +2159,17 @@ function PainelMidia({ ev, onClose }) {
         try { setExp("Preparando…"); const r = await exportarLouvorJA(a, ev, setExp); if (r.falhas.length) a.notify("Não consegui baixar: " + r.falhas.join(" · "), true); else a.notify(r.n + " itens prontos para o Louvor JA"); }
         catch (e) { a.notify(e.message, true); } finally { setExp(null); } }}>${exp || "⬇ Louvor JA"}</button>
       <button class="pmf fx" onClick=${onClose}>Fechar</button>
-    </div>
+    </div></div>
     ${(rodando || (marca && itens.length > 0)) && html`<div class="pmlive">
       ${rodando ? html`<div><span class="ao">● AO VIVO</span> <b>${rodando.titulo}</b>
           <span class="tm">${mmss((agora - new Date(rodando.inicio_real)) / 1000)}${rodando.duracao_min ? " de " + rodando.duracao_min + ":00" : ""}</span>
-          ${rodando.duracao_min && (agora - new Date(rodando.inicio_real)) / 60000 > rodando.duracao_min ? html`<span class="estouro"> passou ${Math.floor((agora - new Date(rodando.inicio_real)) / 60000 - rodando.duracao_min)} min</span>` : ""}
-          <span class="mut"> · começou ${hhmm(rodando.inicio_real)} (${fmtDif(difPrevisto(prev[idxR].ini, rodando.inicio_real))})</span></div>`
+          ${rodando.duracao_min && (agora - new Date(rodando.inicio_real)) / 60000 >= rodando.duracao_min + 1 ? html`<span class="estouro"> passou ${Math.floor((agora - new Date(rodando.inicio_real)) / 60000 - rodando.duracao_min)} min</span>` : ""}
+          <span class="mut pmlv2"><span class="pmsep"> · </span>começou ${hhmm(rodando.inicio_real)} (${fmtDif(difPrevisto(prev[idxR].ini, rodando.inicio_real))})</span></div>`
         : html`<div class="mut">Culto ainda não iniciado no painel.</div>`}
-      ${prox && html`<div class="mut">Próximo: <b>${prox.titulo}</b></div>`}
+      ${prox && html`<div class="mut pmprox">Próximo: <b>${prox.titulo}</b></div>`}
       ${marca && prox && html`<button class="pmf go" onClick=${() => marcar(a, prox, "iniciar")}>▶ ${rodando ? "Próximo" : "Começar"}: ${prox.titulo.slice(0, 28)}</button>`}
       ${marca && rodando && !prox && html`<button class="pmf" onClick=${() => marcar(a, rodando, "terminar")}>■ Encerrar culto</button>`}
-    </div>`}
+    </div>`}</div>
     ${volAberto && html`<${VolumeVideos} onClose=${() => setVolAberto(false)} />`}
     ${previa && html`<div style="position:relative;z-index:60"><${Sheet} title="Como fica no Louvor JA" onClose=${() => setPrevia(null)}>
       <div class="mut" style="margin-bottom:10px">${previa.length} linhas, na ordem da liturgia. Cada música e vídeo é uma linha; partes marcadas “fora da liturgia” não entram.</div>
