@@ -370,6 +370,11 @@ input,select,textarea{background:#fff;border-color:transparent}
 .cd.ev::after{content:"";position:absolute;bottom:13%;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:currentColor}
 .pmtopo{position:sticky;top:0;z-index:3}.pmtopo .pmh{position:static}
 .linkruim{flex-basis:100%;background:#fdecea;color:#a12a1e;border-radius:10px;padding:7px 11px;margin:6px 0;font-size:13px;font-weight:600}
+.mudou{background:#eaf0fb;border-bottom:1px solid #c9d6ee;padding:8px 18px;max-height:26vh;overflow:auto}
+.mudh{display:flex;justify-content:space-between;align-items:center}
+.mudl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:4px 0;font-size:14.5px}
+.mudl .pmf{padding:5px 11px;font-size:13px}
+.bmud{cursor:pointer;-webkit-app-region:no-drag}.bmud b{color:#ffd479}
 .pmf.napasta{background:#e3f1e8;color:#1f7a45}
 .linkok{color:#1f7a45;font-size:13px;margin:6px 0}
 .pmacoes{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
@@ -1023,7 +1028,8 @@ function Main({ uid }) {
     })();
   }, []);
   useEffect(() => { // programa ao vivo: quando alguém marca começo/fim, todos veem na hora
-    let t; const ch = sb.channel("programa").on("postgres_changes", { event: "*", schema: "public", table: "programa_itens" }, () => { clearTimeout(t); t = setTimeout(load, 400); }).subscribe();
+    let t; const ch = sb.channel("programa").on("postgres_changes", { event: "*", schema: "public", table: "programa_itens" }, () => { clearTimeout(t); t = setTimeout(load, 400); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "anexos" }, () => { clearTimeout(t); t = setTimeout(load, 400); }).subscribe();
     return () => { clearTimeout(t); sb.removeChannel(ch); };
   }, [load]);
   useEffect(() => { const h = () => setTab((location.hash || "#inicio").slice(1)); addEventListener("hashchange", h); return () => removeEventListener("hashchange", h); }, []);
@@ -2110,6 +2116,46 @@ function RelatorioReal({ itens }) {
 }
 
 // ===== barra flutuante (programa da mídia): sempre visível por cima das outras janelas =====
+// ===== avisos (sem som) do que mudou no programa enquanto o Painel ou a barra estão abertos =====
+function retratoPrograma(a, ev) {
+  const itens = a.itens.filter(i => i.evento_id === ev.id), ids = new Set(itens.map(i => i.id));
+  const subs = (a.subs || []).filter(x => ids.has(x.pai_id));
+  const parte = id => { const x = subs.find(k => k.id === id), i = itens.find(k => k.id === (x ? x.pai_id : id)); return i ? i.titulo.replace(/\s*[–-]\s*$/, "") : "Arquivos gerais"; };
+  return {
+    itens: itens.map(i => ({ id: i.id, n: i.titulo.replace(/\s*[–-]\s*$/, ""), h: i.horario || "", d: i.duracao_min || 0, r: (i.responsavel_id ? a.nome(i.responsavel_id) : i.responsavel_nome) || "", o: [i.obs, i.midia].filter(Boolean).join("\n") })),
+    subs: subs.map(x => ({ id: x.id, n: x.titulo || "", p: parte(x.id), pai: x.pai_id })),
+    anexos: a.anexos.filter(x => x.evento_id === ev.id).map(x => ({ id: x.id, n: x.titulo, u: x.url || "", p: parte(x.item_id), item: x.item_id })),
+  };
+}
+function compararPrograma(v, n) { // marcações ao vivo, formato e voz não contam como mudança
+  const out = [], por = l => new Map(l.map(x => [x.id, x])), vi = por(v.itens), ni = por(n.itens), vs = por(v.subs), ns = por(n.subs), va = por(v.anexos), na = por(n.anexos);
+  n.anexos.forEach(x => { const z = va.get(x.id); if (!z) out.push({ t: "Novo anexo em " + x.p + ": " + x.n, anexo: x.id }); else if (z.u !== x.u) out.push({ t: "Link trocado em " + x.p + ": " + x.n, anexo: x.id }); });
+  v.anexos.forEach(x => { if (!na.has(x.id)) out.push({ t: "Anexo retirado de " + x.p + ": " + x.n }); });
+  n.itens.forEach(x => { if (!vi.has(x.id)) out.push({ t: "Parte nova: " + x.n + (x.h ? " às " + x.h : "") }); });
+  v.itens.forEach(x => { if (!ni.has(x.id)) out.push({ t: "Parte retirada: " + x.n }); });
+  const hor = [];
+  n.itens.forEach(x => { const z = vi.get(x.id); if (!z) return;
+    if (z.n !== x.n) out.push({ t: "Mudou o nome: " + z.n + " agora é " + x.n });
+    if (z.r !== x.r) out.push({ t: x.n + ": " + (x.r ? "agora com " + x.r : "ficou sem responsável") });
+    if (z.o !== x.o) out.push({ t: x.n + ": observação alterada" });
+    if (z.h !== x.h) hor.push(x.n + (x.h ? ": agora às " + x.h : ": ficou sem horário")); else if (z.d !== x.d) hor.push(x.n + ": agora com " + x.d + " min"); });
+  if (hor.length > 3) out.push({ t: "Horários mudaram em " + hor.length + " partes" }); else hor.forEach(t => out.push({ t }));
+  n.subs.forEach(x => { const z = vs.get(x.id); if (!z) { if (vi.has(x.pai) && x.n) out.push({ t: "Incluído em " + x.p + ": " + x.n }); } else if (z.n !== x.n) out.push({ t: x.p + ": " + (z.n || "item") + " agora é " + (x.n || "vazio") }); });
+  v.subs.forEach(x => { if (!ns.has(x.id) && ni.has(x.pai) && x.n) out.push({ t: "Retirado de " + x.p + ": " + x.n }); });
+  const ordem = (l, m) => l.filter(x => m.has(x.id)).map(x => x.id).join();
+  if (ordem(v.itens, ni) !== ordem(n.itens, vi)) out.push({ t: "A ordem das partes mudou" });
+  return out;
+}
+function useMudancas(a, ev, aoMudar) {
+  const base = useRef(null), fn = useRef(aoMudar); fn.current = aoMudar;
+  const novo = ev && retratoPrograma(a, ev), sig = ev ? JSON.stringify(novo) : "";
+  useEffect(() => {
+    if (!ev) return;
+    if (!base.current || base.current.ev !== ev.id) { base.current = { ev: ev.id, r: novo }; return; }
+    const t = setTimeout(() => { const m = compararPrograma(base.current.r, novo); base.current = { ev: ev.id, r: novo }; if (m.length) fn.current(m); }, 2500); // espera a pessoa terminar de mexer
+    return () => clearTimeout(t);
+  }, [sig, ev && ev.id]);
+}
 function BarraFlutuante() {
   const a = useApp();
   const [agora, setAgora] = useState(new Date());
@@ -2126,11 +2172,15 @@ function BarraFlutuante() {
   const decorrido = vivo ? (agora - new Date(vivo.inicio_real)) / 1000 : 0;
   const passou = vivo && vivo.duracao_min && decorrido / 60 > vivo.duracao_min;
   const resp = i => i.responsavel_id ? a.nome(i.responsavel_id) : i.responsavel_nome;
+  const [mud, setMud] = useState(null);
+  useMudancas(a, ev, m => setMud(m));
+  useEffect(() => { if (!mud) return; const t = setTimeout(() => setMud(null), 30000); return () => clearTimeout(t); }, [mud]);
   return html`<div class="barra">
     ${vivo ? html`<div class="bblk bnow"><span class="btag">● AGORA</span><b>${vivo.titulo}</b>${resp(vivo) && html`<span class="bmut"> · ${resp(vivo)}</span>`}
         <span class=${"btm" + (passou ? " bover" : "")}>${mmss(decorrido)}${vivo.duracao_min ? html`<span class="bmut">/${vivo.duracao_min}:00</span>` : ""}</span></div>`
       : html`<div class="bblk"><span class="btag bt2">${ev ? (itens.some(i => i.inicio_real) ? "ENCERRADO" : "A SEGUIR") : "SEM EVENTO"}</span><b>${ev ? ev.titulo : "Nenhum evento próximo"}</b>${ev && html`<span class="bmut"> · ${fmtDia(ev.inicio).split(",")[0]} ${hhmm(ev.inicio)}</span>`}</div>`}
-    ${prox && html`<div class="bblk bnext"><span class="btag bt2">PRÓXIMO</span><b>${prox.titulo}</b>${prev[kp] && prev[kp].ini && html`<span class="bmut"> · ${prev[kp].ini}</span>`}</div>`}
+    ${mud ? html`<div class="bblk bnext bmud" title=${mud.map(x => x.t).join("\n") + "\n(clique para fechar o aviso)"} onClick=${() => setMud(null)}><span class="btag bt2">MUDOU${mud.length > 1 ? " (" + mud.length + ")" : ""}</span><b>${mud[0].t}</b></div>`
+    : prox && html`<div class="bblk bnext"><span class="btag bt2">PRÓXIMO</span><b>${prox.titulo}</b>${prev[kp] && prev[kp].ini && html`<span class="bmut"> · ${prev[kp].ini}</span>`}</div>`}
     ${podeMarcar(a) && prox && html`<button class="bgo" title=${(vivo ? "Próximo: " : "Começar: ") + prox.titulo} onClick=${() => marcar(a, prox, "iniciar")}>▶</button>`}
     ${podeMarcar(a) && vivo && !prox && html`<button class="bgo" title="Encerrar" onClick=${() => marcar(a, vivo, "terminar")}>■</button>`}
     <button class="bx" title="Fechar barra (Ctrl+Shift+B)" onClick=${fechar}>✕</button>
@@ -2215,12 +2265,21 @@ function PainelMidia({ ev, onClose }) {
   const verPasta = () => { if (PC) PC.statusItens({ arquivoLiturgia: nomeLiturgia(ev), chaves: meus.map(chaveAnexo) }).then(setNaPasta).catch(() => {}); };
   useEffect(() => { verPasta(); addEventListener("focus", verPasta); return () => removeEventListener("focus", verPasta); }, [chaves, ev.titulo, ev.inicio]);
   useEffect(() => PC ? PC.aoProgressoVideo(d => d.chave && setBaixando(b => b[d.chave] == null ? b : { ...b, [d.chave]: d.volume ? (d.voz ? "realçando voz…" : "igualando volume…") : d.juntando ? "juntando…" : Math.round(d.pct) + "%" })) : undefined, []);
-  async function baixarUm(x) {
+  const [mudancas, setMudancas] = useState([]);
+  const [auto, setAuto] = useState(() => lsLe("baixarSozinho", true));
+  const avisoPC = t => { if (!window.iasdDispositivo || document.hasFocus()) return; try { new Notification("Programa atualizado", { body: t, silent: true }); } catch (e) { /* sem suporte */ } };
+  useMudancas(a, ev, m => {
+    const h = new Date().toTimeString().slice(0, 5);
+    setMudancas(l => [...m.map((x, k) => ({ ...x, h, k: Date.now() + "-" + k })), ...l].slice(0, 20));
+    avisoPC(m.length > 3 ? m.length + " mudanças. A primeira: " + m[0].t : m.map(x => x.t).join("\n"));
+    if (PC && auto && hoje) m.forEach(x => { const an = x.anexo && meus.find(z => z.id === x.anexo); if (an) baixarUm(an, true); });
+  });
+  async function baixarUm(x, sozinho) {
     const k = chaveAnexo(x); if (baixando[k] != null) return;
     setBaixando(b => ({ ...b, [k]: "na fila…" }));
     const i = [...a.itens, ...(a.subs || [])].find(z => z.id === x.item_id);
-    try { const r = await baixarNoPC(a, ev, x, i ? (i.horario ? i.horario.replace(":", "h") + " " : "") + (i.titulo || x.titulo) : x.titulo); a.notify(r.tinha ? "Já estava na pasta" : "Salvo na pasta da liturgia"); }
-    catch (err) { a.notify("Não baixou: " + erroPC(err), true); }
+    try { const r = await baixarNoPC(a, ev, x, i ? (i.horario ? i.horario.replace(":", "h") + " " : "") + (i.titulo || x.titulo) : x.titulo); if (!sozinho) a.notify(r.tinha ? "Já estava na pasta" : "Salvo na pasta da liturgia"); }
+    catch (err) { a.notify("Não baixou: " + erroPC(err), true); if (sozinho) { avisoPC("Não baixou " + x.titulo + ": " + erroPC(err)); setFalhasBaixar(f => [...f, x.titulo + ": " + erroPC(err)]); } }
     setBaixando(b => { const n = { ...b }; delete n[k]; return n; }); verPasta();
   }
   const mostrar = x => PC.mostrarItem({ arquivoLiturgia: nomeLiturgia(ev), chave: chaveAnexo(x) }).then(ok => { if (!ok) { a.notify("O arquivo não está mais na pasta", true); verPasta(); } });
@@ -2256,6 +2315,7 @@ function PainelMidia({ ev, onClose }) {
       <button class="pmf" disabled=${!!exp} title="Gera um arquivo para abrir no Louvor JA em Importar Avulsa" onClick=${async () => {
         try { setExp("Preparando…"); const r = await exportarLouvorJA(a, ev, setExp); setFalhasBaixar(r.falhas); if (r.falhas.length) a.notify("Alguns vídeos não baixaram. Veja a lista no Painel.", true); else a.notify(r.n + " itens prontos para o Louvor JA" + (discoPC() ? " · " + r.baixados + " baixado(s), " + r.jaTinha + " já estava(m) na pasta" : "")); verPasta(); }
         catch (e) { a.notify(e.message, true); } finally { setExp(null); } }}>${exp || "⬇ Louvor JA"}</button>
+      ${PC && html`<button class="pmf fx" title="No dia do culto, baixa sozinho o anexo que chegar com o Painel aberto" onClick=${() => { lsGrava("baixarSozinho", !auto); setAuto(!auto); }}>Baixar sozinho: ${auto ? "ligado" : "desligado"}</button>`}
       <button class="pmf fx" onClick=${onClose}>Fechar</button>
     </div></div>
     ${(rodando || (marca && itens.length > 0)) && html`<div class="pmlive">
@@ -2267,7 +2327,9 @@ function PainelMidia({ ev, onClose }) {
       ${prox && html`<div class="mut pmprox">Próximo: <b>${prox.titulo}</b></div>`}
       ${marca && prox && html`<button class="pmf go" onClick=${() => marcar(a, prox, "iniciar")}>▶ ${rodando ? "Próximo" : "Começar"}: ${prox.titulo.slice(0, 28)}</button>`}
       ${marca && rodando && !prox && html`<button class="pmf" onClick=${() => marcar(a, rodando, "terminar")}>■ Encerrar culto</button>`}
-    </div>`}</div>
+    </div>`}
+    ${mudancas.length > 0 && html`<div class="mudou"><div class="mudh"><b>Mudou no programa</b><button class="lnk" onClick=${() => setMudancas([])}>Já vi</button></div>
+      ${mudancas.map(m => { const an = m.anexo && meus.find(z => z.id === m.anexo); return html`<div class="mudl" key=${m.k}><span class="mut">${m.h}</span><span>${m.t}</span>${PC && an && botaoPC(an)}</div>`; })}</div>`}</div>
     ${falhasBaixar.length > 0 && html`<div class="linkruim" style="margin:12px 18px;padding:12px 14px"><b>Não baixou:</b>${falhasBaixar.map((f, k) => html`<div key=${k}>${f}</div>`)}
       <div style="margin-top:6px">Troque o link no programa e baixe a liturgia de novo.</div><button class="lnk" onClick=${() => setFalhasBaixar([])}>Fechar aviso</button></div>`}
     ${volAberto && html`<${VolumeVideos} onClose=${() => setVolAberto(false)} />`}
