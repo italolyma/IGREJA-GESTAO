@@ -369,6 +369,8 @@ input,select,textarea{background:#fff;border-color:transparent}
 .cd{position:relative}
 .cd.ev::after{content:"";position:absolute;bottom:13%;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:currentColor}
 .pmtopo{position:sticky;top:0;z-index:3}.pmtopo .pmh{position:static}
+.linkruim{flex-basis:100%;background:#fdecea;color:#a12a1e;border-radius:10px;padding:7px 11px;margin:6px 0;font-size:13px;font-weight:600}
+.linkok{color:#1f7a45;font-size:13px;margin:6px 0}
 .pmacoes{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .pmdia{font-weight:400;color:#7b7a75;font-size:15px;font-family:Inter,sans-serif}
 .pmlive{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:10px 18px;background:#fff8e6;border-bottom:1px solid #ecdcae;font-size:15px}
@@ -1651,7 +1653,9 @@ function EnviarConvidado({ token }) {
     try {
       if (tipo === "link") {
         setBusy("Enviando…");
-        const r = await fnConvite({ acao: "link", token, url: url.trim(), titulo, formato });
+        const st = await conferirLink(url);
+        if (st.estado === "ruim") throw new Error(st.motivo);
+        const r = await fnConvite({ acao: "link", token, url: url.trim(), titulo: titulo.trim() || st.titulo || "", formato });
         setD({ ...d, anexos: r.anexos }); setUrl(""); setTitulo("");
       } else {
         let r;
@@ -1686,7 +1690,7 @@ function EnviarConvidado({ token }) {
       <form class="card" onSubmit=${enviar}>
         <div class="seg" style="margin-top:0"><button type="button" class=${tipo === "arquivo" ? "on" : ""} onClick=${() => setTipo("arquivo")}>📎 Arquivo</button><button type="button" class=${tipo === "link" ? "on" : ""} onClick=${() => setTipo("link")}>🔗 Link</button></div>
         ${tipo === "arquivo" ? html`<label>Slides, vídeo, música, imagem ou PDF (até 150 MB cada)</label><input type="file" multiple required accept=${ACEITA_ARQ} onChange=${e => setFiles([...e.target.files])} />`
-          : html`<label>Link do YouTube, Google Drive, Spotify…</label><input required value=${url} onInput=${e => setUrl(e.target.value)} placeholder="https://" inputmode="url" />
+          : html`<label>Link do YouTube, Google Drive, Spotify…</label><input required value=${url} onInput=${e => setUrl(e.target.value)} placeholder="https://" inputmode="url" /><${AvisoLink} url=${url.trim()} form=${true} />
             ${yt && html`<label>Vai usar</label><div class="seg" style="margin:0"><button type="button" class=${formato === "video" ? "on" : ""} onClick=${() => setFormato("video")}>🎬 Vídeo</button><button type="button" class=${formato === "audio" ? "on" : ""} onClick=${() => setFormato("audio")}>🎵 Só o áudio</button></div>`}`}
         ${(tipo === "link" || files.length <= 1) && html`<label>Descrição (opcional)</label><input value=${titulo} onInput=${e => setTitulo(e.target.value)} placeholder="Ex.: Playback, Slides da pregação" />`}
         <button class="btn" style="width:100%;margin-top:14px;padding:13px" disabled=${!!busy}>${busy || "Enviar"}</button>
@@ -1752,13 +1756,53 @@ function AnexoLinha({ x }) {
     ${x.tipo === "link" ? html`<a href=${x.url} target="_blank" rel="noopener">${x.titulo}</a>` : html`<span class="lk" onClick=${abrir}>${x.titulo}</span>`}
     <span class="mut" style="font-size:11px">${x.tipo === "arquivo" ? kb(x.tamanho) + " · " : ""}${x.enviado_por ? a.nome(x.enviado_por).split(" ")[0] : (x.enviado_nome || "convidado")}</span>
     ${pode && html`<button class="ib" onClick=${remover}>🗑</button>`}
-  </div>`;
+  </div>${x.tipo === "link" && html`<${AvisoLink} url=${x.url} />`}`;
 }
 
 const ehLinkYouTube = u => /^(https?:\/\/)?([a-z]+\.)?(youtube\.com|youtu\.be)\//i.test(u || "") && !/\/(@|channel\/|c\/|user\/|playlist)/i.test(u);
 // "Realçar voz" ao baixar: automático em vídeos de fala (informativo, minuto profético…); nunca em música, nem em "só áudio"
 const ehParteMusical = t => /mens.*musical|louvor|hino|m[uú]sica|c[aâ]ntico|playback|clipe|p[oó]s-?l[uú]dio|prel[uú]dio/i.test(t || "");
 const vozDe = (x, tit) => x.voz === "sim" ? true : x.voz === "nao" ? false : (x.formato || "video") === "video" && !ehParteMusical(tit) && !ehParteMusical(x.titulo);
+// Confere no YouTube se o vídeo existe. Sem internet ou na dúvida devolve "incerto" e não atrapalha.
+const ehHostYT = u => /^(https?:\/\/)?([a-z]+\.)?(youtube\.com|youtu\.be)(\/|$|\?)/i.test((u || "").trim());
+const linksVistos = new Map(); let filaLinks = null;
+function conferirLink(url) { // junta os pedidos do mesmo instante numa chamada só
+  const k = (url || "").trim();
+  if (!ehHostYT(k)) return Promise.resolve({ estado: "incerto" });
+  const v = linksVistos.get(k); if (v && Date.now() - v.t < 10 * 60000) return v.p;
+  if (!filaLinks) {
+    const f = filaLinks = { urls: [] };
+    f.p = new Promise(ok => setTimeout(async () => {
+      filaLinks = null; let res = [];
+      try {
+        for (let i = 0; i < f.urls.length; i += 30) {
+          const lote = f.urls.slice(i, i + 30);
+          const q = await Promise.race([sb.functions.invoke("verificar-link", { body: { urls: lote } }), new Promise(z => setTimeout(() => z({}), 9000))]);
+          res = res.concat((q.data && q.data.resultados) || lote.map(() => null));
+        }
+      } catch (e) { /* sem internet */ }
+      ok(res);
+    }, 50));
+  }
+  const f = filaLinks, n = f.urls.push(k) - 1;
+  const p = f.p.then(res => { if (!res[n] || res[n].estado === "incerto") linksVistos.delete(k); return res[n] || { estado: "incerto" }; });
+  linksVistos.set(k, { t: Date.now(), p });
+  return p;
+}
+function useLink(url, espera = 0) {
+  const [st, setSt] = useState(null);
+  useEffect(() => { setSt(null); if (!ehHostYT(url)) return; let vivo = true;
+    const t = setTimeout(() => conferirLink(url).then(x => vivo && setSt(x)), espera);
+    return () => { vivo = false; clearTimeout(t); }; }, [url]);
+  return st;
+}
+function AvisoLink({ url, form }) { // form: mostra também o nome do vídeo, para conferir se é o certo
+  const st = useLink(url, form ? 600 : 0);
+  if (st && st.estado === "ruim") return html`<div class="linkruim">Link com problema: ${st.motivo}</div>`;
+  if (form && st && st.estado === "ok") return html`<div class="linkok">Vídeo encontrado: <b>${st.titulo}</b></div>`;
+  return null;
+}
+const motivoFalha = m => /incomplete youtube id|truncated/i.test(m) ? "link incompleto" : /private video/i.test(m) ? "vídeo privado" : /unavailable|removed|not available|terminated/i.test(m) ? "vídeo indisponível ou apagado do YouTube" : /getaddrinfo|resolve host|timed out|network/i.test(m) ? "sem internet na hora de baixar" : m;
 const IDIOMAS = { pt: "PT", original: "original", en: "EN", es: "ES" };
 function AnexoForm({ ev, itemId, onClose }) {
   const [pct, setPct] = useState("");
@@ -1774,7 +1818,9 @@ function AnexoForm({ ev, itemId, onClose }) {
     try {
       if (tipo === "link") {
         const u = normUrl(url.trim());
-        const { error } = await sb.from("anexos").insert({ evento_id: ev.id, item_id: itemId, tipo: "link", titulo: titulo.trim() || u.replace(/^https?:\/\//, "").slice(0, 60), url: u, ...(yt ? { formato, idioma } : {}) });
+        const st = await conferirLink(url);
+        if (st.estado === "ruim") throw new Error(st.motivo);
+        const { error } = await sb.from("anexos").insert({ evento_id: ev.id, item_id: itemId, tipo: "link", titulo: titulo.trim() || st.titulo || u.replace(/^https?:\/\//, "").slice(0, 60), url: u, ...(yt ? { formato, idioma } : {}) });
         if (error) throw error;
       } else {
         for (const file of files) {
@@ -1794,7 +1840,7 @@ function AnexoForm({ ev, itemId, onClose }) {
   return html`<${Sheet} title=${item ? "Anexar em: " + item.titulo : "Arquivo ou link do evento"} onClose=${onClose}>
     <div class="seg"><button class=${tipo === "link" ? "on" : ""} onClick=${() => setTipo("link")}>🔗 Link</button><button class=${tipo === "arquivo" ? "on" : ""} onClick=${() => setTipo("arquivo")}>📎 Arquivo</button></div>
     <form class="card" onSubmit=${enviar}>
-      ${tipo === "link" ? html`<label>Link (YouTube, Drive, Spotify…)</label><input required value=${url} onInput=${e => setUrl(e.target.value)} placeholder="https://" inputmode="url" />` :
+      ${tipo === "link" ? html`<label>Link (YouTube, Drive, Spotify…)</label><input required value=${url} onInput=${e => setUrl(e.target.value)} placeholder="https://" inputmode="url" /><${AvisoLink} url=${url.trim()} form=${true} />` :
         html`<label>Arquivos (até 150 MB cada — slides, PDF, áudio, vídeo, imagem)</label><div class="dica" style="margin:-2px 0 6px">Os arquivos são apagados do servidor 15 dias depois do culto (links ficam).</div><input type="file" multiple required accept=${ACEITA_ARQ} onChange=${e => setFiles([...e.target.files])} />
         ${files.length > 0 && html`<div class="mut" style="margin-top:4px">${files.length} arquivo(s) · ${kb(files.reduce((s, f) => s + f.size, 0))}</div>`}`}
       ${tipo === "link" && yt && html`<label>No programa da mídia, baixar como</label>
@@ -1915,7 +1961,7 @@ async function exportarLouvorJA(a, ev, progresso, simular) {
         const caminho = await D.baixarVideo({ url: x.url, arquivoLiturgia: nomeZip, nome: nomeBase, formato: x.formato || "video", idioma: x.idioma || "pt", voz: vozDe(x, tit) });
         return { id: novoId(), tipo: "arquivo", item: tit, cor: corL, subtipo: "arq", subitem: "Arquivo " + caminho, dir: caminho, dir_info: "E", url: x.url };
       } catch (err) {
-        falhas.push((i ? i.titulo : x.titulo) + ": " + String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, ""));
+        falhas.push((i ? i.titulo : x.titulo) + ": " + motivoFalha(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, "")));
         return { id: novoId(), tipo: "anotacao", item: tit, cor: corL, subitem: x.titulo + ": " + x.url, url: x.url };
       }
     }
@@ -2119,7 +2165,7 @@ function PainelMidia({ ev, onClose }) {
   const [agora, setAgora] = useState(new Date());
   const [exp, setExp] = useState(null);
   const [previa, setPrevia] = useState(null);
-  const [volAberto, setVolAberto] = useState(false);
+  const [volAberto, setVolAberto] = useState(false); const [falhasBaixar, setFalhasBaixar] = useState([]);
   useEffect(() => { sincronizarVolume().catch(() => {}); }, []);
   useEffect(() => { const t1 = setInterval(() => setAgora(new Date()), 1000); const t2 = setInterval(() => a.load(), 60000); return () => { clearInterval(t1); clearInterval(t2); }; }, [a.load]);
   const itens = a.itens.filter(i => i.evento_id === ev.id);
@@ -2145,6 +2191,7 @@ function PainelMidia({ ev, onClose }) {
     <select title="Baixar como" value=${x.formato || "video"} onChange=${e => ajustar(x, e.target.value, x.idioma || "pt")}><option value="video">🎬 Vídeo</option><option value="audio">🎵 Só áudio</option></select>
     <select title="Idioma do áudio" value=${x.idioma || "pt"} onChange=${e => ajustar(x, x.formato || "video", e.target.value)}><option value="pt">Áudio PT</option><option value="original">Áudio original</option><option value="en">Áudio EN</option><option value="es">Áudio ES</option></select>
     <select title="Realçar a voz (quando a trilha cobre a fala)" value=${x.voz || "auto"} onChange=${async e => { const { error } = await sb.rpc("ajustar_voz", { p_id: x.id, p_voz: e.target.value }); if (error) a.notify(error.message, true); else a.load(); }}><option value="auto">Voz: automático${vozDe({ ...x, voz: null }, (a.itens.find(i => i.id === x.item_id) || {}).titulo) ? " (realça)" : " (normal)"}</option><option value="sim">Voz: realçar</option><option value="nao">Voz: normal</option></select>
+    <${AvisoLink} url=${x.url} />
   </span>`;
   const arquivos = l => l.length > 0 && html`<div class="pmfiles">${l.map(x => x.tipo === "link" ?
     (ehLinkYouTube(x.url) ? linkYT(x) : html`<a key=${x.id} class="pmf lk" href=${x.url} target="_blank" rel="noopener">🔗 ${x.titulo}</a>`) :
@@ -2159,7 +2206,7 @@ function PainelMidia({ ev, onClose }) {
       ${window.iasdDispositivo && window.iasdDispositivo.alternarBarra && html`<button class="pmf fx" title="Barra que fica por cima das outras janelas (Ctrl+Shift+B)" onClick=${() => window.iasdDispositivo.alternarBarra()}>▭ Barra flutuante</button>`}
       <button class="pmf fx" title="Mostra as linhas que vão para o Louvor JA" onClick=${async () => setPrevia(await exportarLouvorJA(a, ev, null, true))}>👁 Prévia da liturgia</button>
       <button class="pmf" disabled=${!!exp} title="Gera um arquivo para abrir no Louvor JA em Importar Avulsa" onClick=${async () => {
-        try { setExp("Preparando…"); const r = await exportarLouvorJA(a, ev, setExp); if (r.falhas.length) a.notify("Não consegui baixar: " + r.falhas.join(" · "), true); else a.notify(r.n + " itens prontos para o Louvor JA"); }
+        try { setExp("Preparando…"); const r = await exportarLouvorJA(a, ev, setExp); setFalhasBaixar(r.falhas); if (r.falhas.length) a.notify("Alguns vídeos não baixaram. Veja a lista no Painel.", true); else a.notify(r.n + " itens prontos para o Louvor JA"); }
         catch (e) { a.notify(e.message, true); } finally { setExp(null); } }}>${exp || "⬇ Louvor JA"}</button>
       <button class="pmf fx" onClick=${onClose}>Fechar</button>
     </div></div>
@@ -2173,6 +2220,8 @@ function PainelMidia({ ev, onClose }) {
       ${marca && prox && html`<button class="pmf go" onClick=${() => marcar(a, prox, "iniciar")}>▶ ${rodando ? "Próximo" : "Começar"}: ${prox.titulo.slice(0, 28)}</button>`}
       ${marca && rodando && !prox && html`<button class="pmf" onClick=${() => marcar(a, rodando, "terminar")}>■ Encerrar culto</button>`}
     </div>`}</div>
+    ${falhasBaixar.length > 0 && html`<div class="linkruim" style="margin:12px 18px;padding:12px 14px"><b>Não baixou:</b>${falhasBaixar.map((f, k) => html`<div key=${k}>${f}</div>`)}
+      <div style="margin-top:6px">Troque o link no programa e baixe a liturgia de novo.</div><button class="lnk" onClick=${() => setFalhasBaixar([])}>Fechar aviso</button></div>`}
     ${volAberto && html`<${VolumeVideos} onClose=${() => setVolAberto(false)} />`}
     ${previa && html`<div style="position:relative;z-index:60"><${Sheet} title="Como fica no Louvor JA" onClose=${() => setPrevia(null)}>
       <div class="mut" style="margin-bottom:10px">${previa.length} linhas, na ordem da liturgia. Cada música e vídeo é uma linha; partes marcadas “fora da liturgia” não entram.</div>
