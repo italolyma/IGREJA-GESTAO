@@ -38,6 +38,7 @@ ipcMain.handle("disp:nome", () => os.hostname());
 
 // ===== Liturgias: o pacote do Louvor JA vai sempre para Documentos\Liturgia\<data - culto>\ =====
 const limpaNome = t => t.replace(/[\\/:*?"<>|]/g, "_").replace(/\s+/g, " ").trim().slice(0, 80) || "Culto";
+const nomeComExt = n => { if (n.length <= 70) return limpaNome(n); const e = (n.match(/\.[a-z0-9]{1,5}$/i) || [""])[0]; return limpaNome(e ? n.slice(0, -e.length) : n).slice(0, 70).trim() + e; };
 function pastaDaLiturgia(arquivo) {
   // nome gerado pelo site: Liturgia_<titulo>_<dd-mm-aaaa>_llja.zip
   const m = arquivo.match(/^Liturgia_(.*)_(\d{2})-(\d{2})-(\d{4})(?:_llja\.zip|\.llja)$/i);
@@ -65,7 +66,11 @@ function lerZip(buf) {
 }
 async function extrairArquivos(zipPath, pasta) {
   const itens = lerZip(fs.readFileSync(zipPath)).filter(x => /^arquivos\/[^/]/i.test(x.nome) && !x.nome.endsWith("/"));
-  for (const x of itens) fs.writeFileSync(path.join(pasta, limpaNome(path.basename(x.nome))), x.dados());
+  for (const x of itens) {
+    const dest = path.join(pasta, nomeComExt(path.basename(x.nome))), dados = x.dados();
+    if (fs.existsSync(dest) && fs.statSync(dest).size === dados.length && fs.readFileSync(dest).equals(dados)) continue; // já está lá
+    fs.writeFileSync(dest, dados);
+  }
   return itens.length;
 }
 
@@ -83,48 +88,109 @@ function rodaYt(args, aoLer) {
   });
 }
 const ehYouTube = u => /^https?:\/\/([a-z]+\.)?(youtube\.com|youtu\.be)\//i.test(u || "");
-ipcMain.handle("yt:baixar", async (e, { url, arquivoLiturgia, nome, formato, idioma, voz: pediuVoz }) => {
+// ===== O que já foi baixado em cada pasta =====
+// .baixados.json guarda, para cada anexo (chave), qual é o arquivo dele. A chave do vídeo é o código do
+// YouTube + formato + idioma: mudar o horário da parte não baixa de novo; trocar o link baixa o novo.
+const arqIndice = pasta => path.join(pasta, ".baixados.json");
+function lerIndice(pasta) { try { return JSON.parse(fs.readFileSync(arqIndice(pasta), "utf8")) || {}; } catch (e) { return {}; } }
+function gravarIndice(pasta, chave, dados) { const x = lerIndice(pasta); x[chave] = dados; fs.writeFileSync(arqIndice(pasta), JSON.stringify(x, null, 1)); }
+function jaBaixado(pasta, chave) { const x = lerIndice(pasta)[chave]; return x && fs.existsSync(path.join(pasta, x.arquivo)) ? x : null; }
+const temDono = (pasta, arquivo) => Object.values(lerIndice(pasta)).some(x => x.arquivo.toLowerCase() === arquivo.toLowerCase());
+function nomeLivre(pasta, nome) {
+  const e = path.extname(nome), b = nome.slice(0, nome.length - e.length).trim();
+  for (let k = 1; ; k++) { const n = k === 1 ? nome : b + " (" + k + ")" + e; if (!fs.existsSync(path.join(pasta, n))) return n; }
+}
+// um download por vez: baixar um item durante a liturgia inteira não atrapalha
+let filaBaixa = Promise.resolve();
+const naFila = fn => { const p = filaBaixa.then(fn, fn); filaBaixa = p.catch(() => {}); return p; };
+// baixa numa pasta provisória e só depois move: queda no meio não deixa arquivo pela metade
+async function comProvisoria(pasta, fn) {
+  const tmp = path.join(pasta, ".baixando");
+  fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp, { recursive: true });
+  try { return await fn(tmp); } finally { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) {} }
+}
+
+async function baixarYT(e, { url, chave, arquivoLiturgia, nome, formato, idioma, voz: pediuVoz, semVoz }) {
   if (!ehYouTube(url)) throw new Error("Não é um link do YouTube");
   const soAudio = formato === "audio";
   const lang = ["pt", "en", "es"].includes(idioma) ? idioma : null; // null = original
   const pasta = pastaDaLiturgia(arquivoLiturgia);
   fs.mkdirSync(pasta, { recursive: true });
+  chave = chave || ["yt", url, formato || "video", idioma || "pt"].join(":");
   const base = limpaNome((nome || "video") + (soAudio ? " (áudio)" : "") + (idioma && idioma !== "pt" ? " [" + idioma + "]" : ""));
   const exts = soAudio ? /\.(m4a|mp3|opus|webm)$/i : /\.(mp4|webm|mkv)$/i;
-  const achar = () => fs.readdirSync(pasta).find(f => f.startsWith(base + ".") && exts.test(f) && !/\.f\d+\./.test(f));
   const voz = !!pediuVoz && !soAudio;
-  const marcaVoz = f => path.join(pasta, ".voz-" + f); // vídeo já baixado antes: realça só uma vez
-  const jaTem = achar();
-  if (jaTem) {
-    const f = path.join(pasta, jaTem);
-    if (voz && !fs.existsSync(marcaVoz(jaTem))) {
-      e.sender.send("yt:progresso", { url, pct: 100, volume: true, voz });
-      try { await igualarVolume(f, null, { voz }); fs.writeFileSync(marcaVoz(jaTem), ""); } catch (err) { console.error("voz:", err.message); }
+  let tem = jaBaixado(pasta, chave);
+  if (!tem) { // baixado por uma versão antiga do programa: aproveita
+    const f = fs.readdirSync(pasta).find(f => f.startsWith(base + ".") && exts.test(f) && !/\.f\d+\./.test(f) && !temDono(pasta, f));
+    if (f) { tem = { arquivo: f, voz: fs.existsSync(path.join(pasta, ".voz-" + f)) }; gravarIndice(pasta, chave, tem); }
+  }
+  if (tem && !(tem.voz && semVoz)) { // "Voz: normal" escolhido depois de realçar: precisa baixar o original de novo
+    const f = path.join(pasta, tem.arquivo);
+    if (voz && !tem.voz) {
+      e.sender.send("yt:progresso", { url, chave, pct: 100, volume: true, voz });
+      try { await igualarVolume(f, null, { voz }); gravarIndice(pasta, chave, { ...tem, voz: true }); } catch (err) { console.error("voz:", err.message); }
     }
-    return f;
+    return { caminho: f, tinha: true };
   }
   if (!ytAtualizado) { ytAtualizado = true; try { await rodaYt(["-U"]); } catch (err) { /* segue com a versão atual */ } }
-  // faixa de áudio: idioma pedido; se não existir, a faixa original (a padrão do YouTube)
-  const original = "ba[format_note*=original]/ba";
-  const audio = lang ? `ba[language^=${lang}]/${original}` : original;
-  const args = ["--no-playlist", "--newline", "--no-part", "--ffmpeg-location", path.dirname(ytBin()),
-    "-o", path.join(pasta, base + ".%(ext)s")];
-  if (soAudio) args.push("-S", "acodec:m4a", "-f", audio, "-x", "--audio-format", "m4a");
-  else args.push("-S", "res:1080,vcodec:h264,acodec:m4a", "-f",
-    // Full HD H.264 + áudio no idioma escolhido; se não der, o melhor que houver
-    (lang ? `bv*+ba[language^=${lang}]/` : "") + "bv*+ba[format_note*=original]/bv*+ba/b", "--merge-output-format", "mp4");
-  args.push(url);
-  await rodaYt(args, l => { const m = l.match(/\[download\]\s+([\d.]+)%/); if (m) e.sender.send("yt:progresso", { url, pct: parseFloat(m[1]) }); else if (/^\[(Merger|ExtractAudio)\]/.test(l)) e.sender.send("yt:progresso", { url, pct: 100, juntando: true }); });
-  const f = achar();
-  if (!f) throw new Error("O arquivo não foi salvo");
-  const final = path.join(pasta, f);
-  if (lerVol().ativo || voz) {
-    e.sender.send("yt:progresso", { url, pct: 100, volume: true, voz });
-    try { await igualarVolume(final, null, { voz }); if (voz) fs.writeFileSync(marcaVoz(f), ""); } catch (err) { console.error("volume:", err.message); } // se falhar, fica o arquivo como veio
-  }
-  return final;
-});
-
+  return comProvisoria(pasta, async tmp => {
+    // faixa de áudio: idioma pedido; se não existir, a faixa original (a padrão do YouTube)
+    const original = "ba[format_note*=original]/ba";
+    const audio = lang ? `ba[language^=${lang}]/${original}` : original;
+    const args = ["--no-playlist", "--newline", "--no-part", "--ffmpeg-location", path.dirname(ytBin()), "-o", path.join(tmp, "video.%(ext)s")];
+    if (soAudio) args.push("-S", "acodec:m4a", "-f", audio, "-x", "--audio-format", "m4a");
+    else args.push("-S", "res:1080,vcodec:h264,acodec:m4a", "-f",
+      // Full HD H.264 + áudio no idioma escolhido; se não der, o melhor que houver
+      (lang ? `bv*+ba[language^=${lang}]/` : "") + "bv*+ba[format_note*=original]/bv*+ba/b", "--merge-output-format", "mp4");
+    args.push(url);
+    await rodaYt(args, l => { const m = l.match(/\[download\]\s+([\d.]+)%/); if (m) e.sender.send("yt:progresso", { url, chave, pct: parseFloat(m[1]) }); else if (/^\[(Merger|ExtractAudio)\]/.test(l)) e.sender.send("yt:progresso", { url, chave, pct: 100, juntando: true }); });
+    const f = fs.readdirSync(tmp).find(f => exts.test(f) && !/\.f\d+\./.test(f));
+    if (!f) throw new Error("O arquivo não foi salvo");
+    let vozOk = false;
+    if (lerVol().ativo || voz) {
+      e.sender.send("yt:progresso", { url, chave, pct: 100, volume: true, voz });
+      try { await igualarVolume(path.join(tmp, f), null, { voz }); vozOk = voz; } catch (err) { console.error("volume:", err.message); } // se falhar, fica o arquivo como veio
+    }
+    const final = nomeLivre(pasta, base + path.extname(f));
+    fs.renameSync(path.join(tmp, f), path.join(pasta, final));
+    gravarIndice(pasta, chave, { arquivo: final, voz: vozOk });
+    return { caminho: path.join(pasta, final), tinha: false };
+  });
+}
+// arquivo anexado no site (áudio, slide, vídeo…): só dos servidores do sistema
+const servidorOk = u => { try { const x = new URL(u); return x.protocol === "https:" && /\.(supabase\.co|r2\.cloudflarestorage\.com)$/i.test(x.hostname); } catch (e) { return false; } };
+async function baixarArq(e, { url, chave, arquivoLiturgia, nome, tamanho }) {
+  if (!chave) throw new Error("Pedido inválido");
+  const pasta = pastaDaLiturgia(arquivoLiturgia);
+  fs.mkdirSync(pasta, { recursive: true });
+  nome = nomeComExt(nome || "arquivo");
+  const tem = jaBaixado(pasta, chave);
+  if (tem) return { caminho: path.join(pasta, tem.arquivo), tinha: true };
+  const antigo = path.join(pasta, nome); // baixado por uma versão antiga: aproveita se for do mesmo tamanho
+  if (tamanho && fs.existsSync(antigo) && fs.statSync(antigo).size === Number(tamanho) && !temDono(pasta, nome)) { gravarIndice(pasta, chave, { arquivo: nome }); return { caminho: antigo, tinha: true }; }
+  if (!url) return { falta: true }; // o site só pede o endereço quando precisa mesmo baixar
+  if (!servidorOk(url)) throw new Error("Endereço não permitido");
+  return comProvisoria(pasta, async tmp => {
+    const res = await fetch(url);
+    if (!res.ok || !res.body) throw new Error("O servidor respondeu " + res.status);
+    const prov = path.join(tmp, "arquivo"), total = Number(res.headers.get("content-length") || tamanho || 0); let lido = 0, ult = -1;
+    const { Readable, Transform } = require("stream");
+    const conta = new Transform({ transform(c, x, cb) { lido += c.length; const pct = total ? Math.floor(lido / total * 100) : 0; if (pct !== ult) { ult = pct; e.sender.send("yt:progresso", { chave, pct, arquivo: true }); } cb(null, c); } });
+    await require("stream/promises").pipeline(Readable.fromWeb(res.body), conta, fs.createWriteStream(prov));
+    if (tamanho && fs.statSync(prov).size !== Number(tamanho)) throw new Error("O arquivo veio incompleto");
+    const final = nomeLivre(pasta, nome);
+    fs.renameSync(prov, path.join(pasta, final));
+    gravarIndice(pasta, chave, { arquivo: final });
+    return { caminho: path.join(pasta, final), tinha: false };
+  });
+}
+ipcMain.handle("yt:baixar", async (e, d) => (await naFila(() => baixarYT(e, d))).caminho);
+ipcMain.handle("lit:baixar", (e, d) => naFila(() => d.tipo === "yt" ? baixarYT(e, d) : baixarArq(e, d)));
+// quais anexos já estão na pasta: { chave: nome do arquivo }
+ipcMain.handle("lit:status", (e, { arquivoLiturgia, chaves }) => { const pasta = pastaDaLiturgia(arquivoLiturgia), r = {}; for (const c of chaves || []) { const x = jaBaixado(pasta, c); if (x) r[c] = x.arquivo; } return r; });
+ipcMain.handle("lit:ler", (e, { arquivoLiturgia, chave }) => { const pasta = pastaDaLiturgia(arquivoLiturgia), x = jaBaixado(pasta, chave); if (!x) throw new Error("O arquivo não está na pasta"); return { nome: x.arquivo, dados: fs.readFileSync(path.join(pasta, x.arquivo)) }; });
+ipcMain.handle("lit:mostrar", (e, { arquivoLiturgia, chave }) => { const pasta = pastaDaLiturgia(arquivoLiturgia), x = jaBaixado(pasta, chave); if (!x) return false; shell.showItemInFolder(path.join(pasta, x.arquivo)); return true; });
 
 // ===== Volume igual em todos os vídeos (normalização de loudness, EBU R128 / "loudnorm" do ffmpeg) =====
 // A referência é um vídeo com o volume ideal (ex.: Provai e Vede). O programa mede o volume dele (LUFS)
@@ -197,7 +263,11 @@ async function ajustarNoPC(e, op) {
       const copia = path.join(bk, path.basename(f)); if (!fs.existsSync(copia)) fs.copyFileSync(f, copia);
       const mudou = await igualarVolume(f, null, op);
       if (!mudou) fs.unlinkSync(copia);
-      else if (typeof mudou === "string") fs.unlinkSync(f); // virou .m4a; o mp3 original fica em _originais
+      else if (typeof mudou === "string") { // virou .m4a; o mp3 original fica em _originais
+        fs.unlinkSync(f);
+        const pasta = path.dirname(f), ind = lerIndice(pasta), c = Object.keys(ind).find(k => ind[k].arquivo === path.basename(f));
+        if (c) gravarIndice(pasta, c, { ...ind[c], arquivo: path.basename(mudou) }); // continua contando como baixado
+      }
       res.push({ arquivo: path.basename(f), mudou: !!mudou, novo: typeof mudou === "string" ? path.basename(mudou) : null });
     } catch (err) { res.push({ arquivo: path.basename(f), erro: err.message }); }
   }

@@ -1,15 +1,15 @@
 {
-  "versao": "1.8.1",
+  "versao": "1.8.2",
   "minimoInstalador": "1.7.0",
-  "novidades": "Sem internet: abre a programação salva no PC.",
+  "novidades": "Baixar um arquivo de cada vez pelo Painel; o que já está na pasta não baixa de novo; link trocado baixa o vídeo novo.",
   "arquivos": [
     {
       "nome": "main.js",
-      "sha256": "77058f53f2ec84ba99883907b432251df69f855e18dc38e24fae780afcba5afa"
+      "sha256": "62c46568e716b7cd062e3dc364b6568033b9c5fa3f9f8df50c14d6da230ca81a"
     },
     {
       "nome": "preload.js",
-      "sha256": "ab993e2d3f58571fe0e89f427ec77de4b96994fed831d36147618c8c3cc3b68c"
+      "sha256": "1564eceae17c4c37f84db01e0e9682dfaf8398063418c5c0b8780020dcb0fdbc"
     },
     {
       "nome": "offline.html",

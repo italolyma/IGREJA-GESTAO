@@ -1,7 +1,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 // Ponte mínima para o site: credencial deste PC guardada criptografada pelo Windows (DPAPI)
 contextBridge.exposeInMainWorld("iasdDispositivo", {
-  versao: 5,
+  versao: 6,
   ler: () => ipcRenderer.invoke("disp:ler"),
   salvar: dados => ipcRenderer.invoke("disp:salvar", dados),
   limpar: () => ipcRenderer.invoke("disp:limpar"),
@@ -12,6 +12,11 @@ contextBridge.exposeInMainWorld("iasdDispositivo", {
   fecharBarra: () => ipcRenderer.invoke("barra:fechar"),
   // baixa um vídeo do YouTube para Documentos\Liturgia\<culto>\ e devolve o caminho
   baixarVideo: dados => ipcRenderer.invoke("yt:baixar", dados),
+  // um anexo da liturgia: baixa só se ainda não estiver na pasta
+  baixarItem: dados => ipcRenderer.invoke("lit:baixar", dados),
+  statusItens: dados => ipcRenderer.invoke("lit:status", dados),
+  lerItem: dados => ipcRenderer.invoke("lit:ler", dados),
+  mostrarItem: dados => ipcRenderer.invoke("lit:mostrar", dados),
   // volume igual em todos os vídeos
   volume: {
     config: () => ipcRenderer.invoke("vol:config"),

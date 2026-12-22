@@ -370,6 +370,7 @@ input,select,textarea{background:#fff;border-color:transparent}
 .cd.ev::after{content:"";position:absolute;bottom:13%;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:currentColor}
 .pmtopo{position:sticky;top:0;z-index:3}.pmtopo .pmh{position:static}
 .linkruim{flex-basis:100%;background:#fdecea;color:#a12a1e;border-radius:10px;padding:7px 11px;margin:6px 0;font-size:13px;font-weight:600}
+.pmf.napasta{background:#e3f1e8;color:#1f7a45}
 .linkok{color:#1f7a45;font-size:13px;margin:6px 0}
 .pmacoes{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .pmdia{font-weight:400;color:#7b7a75;font-size:15px;font-family:Inter,sans-serif}
@@ -1926,6 +1927,23 @@ function carregaJSZip() {
   if (window.JSZip) return Promise.resolve(window.JSZip);
   return new Promise((ok, erro) => { const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"; sc.onload = () => ok(window.JSZip); sc.onerror = () => erro(new Error("Não consegui carregar o gerador de zip")); document.head.appendChild(sc); });
 }
+// --- arquivos na pasta do PC da mídia (programa 1.8.2 em diante) ---
+const discoPC = () => window.iasdDispositivo && window.iasdDispositivo.baixarItem ? window.iasdDispositivo : null;
+const idYT = u => ((u || "").match(/(?:youtu\.be\/|[?&]v=|\/(?:shorts|live|embed|v)\/)([\w-]{11})/i) || [])[1];
+const chaveAnexo = x => x.tipo === "link" ? ["yt", idYT(x.url) || x.url, x.formato || "video", x.idioma || "pt"].join(":") : "arq:" + x.id;
+const nomeLiturgia = ev => { const d = new Date(ev.inicio), p2 = n => String(n).padStart(2, "0"); return ("Liturgia_" + ev.titulo + "_" + p2(d.getDate()) + "-" + p2(d.getMonth() + 1) + "-" + d.getFullYear() + ".llja").replace(/[\\/:*?"<>|]/g, "_"); };
+// parte a que o anexo pertence, para decidir "realçar voz" igual no botão, no aviso e na liturgia
+const tituloVoz = (a, x) => { const i = [...a.itens, ...(a.subs || [])].find(k => k.id === x.item_id); if (!i) return ""; const pai = i.pai_id && a.itens.find(k => k.id === i.pai_id); return [i.tipo_sub === "hino" || i.tipo_sub === "musica" ? "música" : "", i.titulo, pai && pai.titulo].filter(Boolean).join(" "); };
+// devolve { caminho, tinha }: tinha = já estava na pasta, não baixou de novo
+async function baixarNoPC(a, ev, x, nome) {
+  const D = discoPC(), base = { chave: chaveAnexo(x), arquivoLiturgia: nomeLiturgia(ev) };
+  if (x.tipo === "link") return D.baixarItem({ ...base, tipo: "yt", url: x.url, nome, formato: x.formato || "video", idioma: x.idioma || "pt", voz: vozDe(x, tituloVoz(a, x)), semVoz: x.voz === "nao" });
+  const ped = { ...base, tipo: "arquivo", nome: x.titulo, tamanho: x.tamanho };
+  const r = await D.baixarItem(ped);
+  return r.falta ? D.baixarItem({ ...ped, url: await urlArquivo(x, true) }) : r;
+}
+const erroPC = err => motivoFalha(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, ""));
+
 async function exportarLouvorJA(a, ev, progresso, simular) {
   const zip = simular ? null : new (await carregaJSZip())();
   const itens = a.itens.filter(i => i.evento_id === ev.id);
@@ -1940,12 +1958,13 @@ async function exportarLouvorJA(a, ev, progresso, simular) {
   const D = window.iasdDispositivo && window.iasdDispositivo.baixarVideo ? window.iasdDispositivo : null; // programa da mídia (exe)
   const ehYT = ehLinkYouTube;
   const d0 = new Date(ev.inicio);
-  const nomeZip = ("Liturgia_" + ev.titulo + "_" + p2(d0.getDate()) + "-" + p2(d0.getMonth() + 1) + "-" + d0.getFullYear() + ".llja").replace(/[\\/:*?"<>|]/g, "_");
+  const nomeZip = nomeLiturgia(ev);
+  let jaTinha = 0;
   const ehMidia = x => x.tipo !== "link" || (D && ehYT(x.url));
   let cat = []; try { cat = await catalogoJA(); } catch (e) { /* sem internet para o catálogo: hinos vão como texto */ }
   const totalArq = blocos.reduce((t, b) => t + b.anexos.filter(ehMidia).length + (b.i ? subsDe(a, b.i).reduce((u, sb2) => u + a.anexos.filter(x => x.item_id === sb2.id && ehMidia(x)).length, 0) : 0), 0); let feitos = 0;
   const falhas = []; let tituloAtual = "";
-  const solta = D ? D.aoProgressoVideo(x => progresso && progresso(x.volume ? (x.voz ? "Realçando a voz do vídeo " : "Igualando o volume do vídeo ") + feitos + " de " + totalArq + "…" : x.juntando ? "Juntando áudio e vídeo " + feitos + " de " + totalArq + "…" : "Baixando vídeo " + feitos + " de " + totalArq + " do YouTube: " + Math.round(x.pct) + "%")) : null;
+  const solta = D ? D.aoProgressoVideo(x => progresso && progresso(x.arquivo ? "Baixando arquivo " + feitos + " de " + totalArq + ": " + x.pct + "%" : x.volume ? (x.voz ? "Realçando a voz do vídeo " : "Igualando o volume do vídeo ") + feitos + " de " + totalArq + "…" : x.juntando ? "Juntando áudio e vídeo " + feitos + " de " + totalArq + "…" : "Baixando vídeo " + feitos + " de " + totalArq + " do YouTube: " + Math.round(x.pct) + "%")) : null;
   try {
   const ehVideoArq = x => x.tipo === "link" ? (x.formato || "video") === "video" : /\.(mp4|mov|mkv|webm|avi|wmv|m4v)$/i.test(x.titulo || x.storage_path || "");
   const ehAudioArq = x => x.tipo === "link" ? x.formato === "audio" : /\.(mp3|m4a|wav|aac|ogg|wma|flac|mpeg)$/i.test(x.titulo || x.storage_path || "");
@@ -1956,20 +1975,28 @@ async function exportarLouvorJA(a, ev, progresso, simular) {
     feitos++;
     if (simular) return { id: novoId(), tipo: "arquivo", item: tit, cor: corL, subitem: (x.tipo === "link" ? "▸ YouTube: " : "Arquivo ") + x.titulo };
     if (x.tipo === "link") {
-      progresso && progresso("Baixando vídeo " + feitos + " de " + totalArq + " do YouTube…");
+      progresso && progresso("Conferindo vídeo " + feitos + " de " + totalArq + "…");
       try {
-        const caminho = await D.baixarVideo({ url: x.url, arquivoLiturgia: nomeZip, nome: nomeBase, formato: x.formato || "video", idioma: x.idioma || "pt", voz: vozDe(x, tit) });
+        let caminho;
+        if (discoPC()) { const r = await baixarNoPC(a, ev, x, nomeBase); caminho = r.caminho; if (r.tinha) jaTinha++; }
+        else caminho = await D.baixarVideo({ url: x.url, arquivoLiturgia: nomeZip, nome: nomeBase, formato: x.formato || "video", idioma: x.idioma || "pt", voz: vozDe(x, tituloVoz(a, x)) });
         return { id: novoId(), tipo: "arquivo", item: tit, cor: corL, subtipo: "arq", subitem: "Arquivo " + caminho, dir: caminho, dir_info: "E", url: x.url };
       } catch (err) {
-        falhas.push((i ? i.titulo : x.titulo) + ": " + motivoFalha(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, "")));
+        falhas.push((i ? i.titulo : x.titulo) + ": " + erroPC(err));
         return { id: novoId(), tipo: "anotacao", item: tit, cor: corL, subitem: x.titulo + ": " + x.url, url: x.url };
       }
     }
-    progresso && progresso("Baixando " + feitos + " de " + totalArq + ": " + x.titulo);
-    let data;
-    if (x.armazenamento === "r2") { const r = await fetch(await urlArquivo(x)); if (!r.ok) throw new Error("Falha ao baixar " + x.titulo); data = await r.blob(); }
+    progresso && progresso((discoPC() ? "Conferindo " : "Baixando ") + feitos + " de " + totalArq + ": " + x.titulo);
+    let data, nomePC;
+    if (discoPC()) {
+      try {
+        const r = await baixarNoPC(a, ev, x); if (r.tinha) jaTinha++;
+        const l = await discoPC().lerItem({ arquivoLiturgia: nomeZip, chave: chaveAnexo(x) }); data = l.dados; nomePC = l.nome;
+      } catch (err) { throw new Error("Falha ao baixar " + x.titulo + ": " + erroPC(err)); }
+    }
+    else if (x.armazenamento === "r2") { const r = await fetch(await urlArquivo(x)); if (!r.ok) throw new Error("Falha ao baixar " + x.titulo); data = await r.blob(); }
     else { const r = await sb.storage.from("anexos").download(x.storage_path); if (r.error) throw new Error("Falha ao baixar " + x.titulo + ": " + r.error.message); data = r.data; }
-    const nome = nomeArq(x.titulo);
+    const nome = nomeArq(nomePC || x.titulo);
     zip.file("arquivos/" + nome, data, { binary: true, compression: "STORE" });
     return { id: novoId(), tipo: "arquivo", item: tit, cor: corL, subtipo: "arq", subitem: "Arquivo " + nome, dir: "arquivos\\" + nome, dir_info: "L" };
   }
@@ -2035,7 +2062,7 @@ async function exportarLouvorJA(a, ev, progresso, simular) {
   const url = URL.createObjectURL(blob); const el = document.createElement("a");
   el.href = url; el.download = nomeZip;
   document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
-  return { n: out.length, falhas };
+  return { n: out.length, falhas, jaTinha, baixados: feitos - falhas.length - jaTinha };
 }
 
 // ===== programa ao vivo =====
@@ -2181,6 +2208,26 @@ function PainelMidia({ ev, onClose }) {
   // ao abrir (e quando muda a parte atual) rola até a parte em azul; sem parte atual, até a próxima
   const alvo = atual || (prox && prox.id);
   useEffect(() => { if (!alvo) return; const t = setTimeout(() => { const el = document.querySelector('.pmi[data-id="' + alvo + '"]'); if (el) el.scrollIntoView({ block: "center", behavior: "smooth" }); }, 150); return () => clearTimeout(t); }, [alvo]);
+  // o que já está na pasta deste PC (só no programa da mídia)
+  const PC = discoPC(); const [naPasta, setNaPasta] = useState({}); const [baixando, setBaixando] = useState({});
+  const meus = a.anexos.filter(x => x.evento_id === ev.id && (x.tipo !== "link" || ehLinkYouTube(x.url)));
+  const chaves = meus.map(chaveAnexo).join("|");
+  const verPasta = () => { if (PC) PC.statusItens({ arquivoLiturgia: nomeLiturgia(ev), chaves: meus.map(chaveAnexo) }).then(setNaPasta).catch(() => {}); };
+  useEffect(() => { verPasta(); addEventListener("focus", verPasta); return () => removeEventListener("focus", verPasta); }, [chaves, ev.titulo, ev.inicio]);
+  useEffect(() => PC ? PC.aoProgressoVideo(d => d.chave && setBaixando(b => b[d.chave] == null ? b : { ...b, [d.chave]: d.volume ? (d.voz ? "realçando voz…" : "igualando volume…") : d.juntando ? "juntando…" : Math.round(d.pct) + "%" })) : undefined, []);
+  async function baixarUm(x) {
+    const k = chaveAnexo(x); if (baixando[k] != null) return;
+    setBaixando(b => ({ ...b, [k]: "na fila…" }));
+    const i = [...a.itens, ...(a.subs || [])].find(z => z.id === x.item_id);
+    try { const r = await baixarNoPC(a, ev, x, i ? (i.horario ? i.horario.replace(":", "h") + " " : "") + (i.titulo || x.titulo) : x.titulo); a.notify(r.tinha ? "Já estava na pasta" : "Salvo na pasta da liturgia"); }
+    catch (err) { a.notify("Não baixou: " + erroPC(err), true); }
+    setBaixando(b => { const n = { ...b }; delete n[k]; return n; }); verPasta();
+  }
+  const mostrar = x => PC.mostrarItem({ arquivoLiturgia: nomeLiturgia(ev), chave: chaveAnexo(x) }).then(ok => { if (!ok) { a.notify("O arquivo não está mais na pasta", true); verPasta(); } });
+  const botaoPC = (x, texto) => { const k = chaveAnexo(x);
+    return baixando[k] != null ? html`<button class="pmf" disabled>${texto ? texto + " · " : "Baixando "}${baixando[k]}</button>`
+      : naPasta[k] ? html`<button class="pmf napasta" title="Já está no PC. Clique para ver na pasta" onClick=${() => mostrar(x)}>✓ ${texto ? texto + " · " : ""}na pasta</button>`
+      : html`<button class="pmf" title="Baixa só este para a pasta da liturgia" onClick=${() => baixarUm(x)}>⬇ ${texto || "Baixar"}</button>`; };
   async function baixar(x) {
     let u; try { u = await urlArquivo(x, true); } catch (e) { return a.notify(e.message, true); }
     if (!window.open(u, "_blank")) location.href = u;
@@ -2190,12 +2237,13 @@ function PainelMidia({ ev, onClose }) {
     <a class="pmf lk" href=${x.url} target="_blank" rel="noopener">${x.formato === "audio" ? "🎵 " : "🎬 "}${x.titulo}</a>
     <select title="Baixar como" value=${x.formato || "video"} onChange=${e => ajustar(x, e.target.value, x.idioma || "pt")}><option value="video">🎬 Vídeo</option><option value="audio">🎵 Só áudio</option></select>
     <select title="Idioma do áudio" value=${x.idioma || "pt"} onChange=${e => ajustar(x, x.formato || "video", e.target.value)}><option value="pt">Áudio PT</option><option value="original">Áudio original</option><option value="en">Áudio EN</option><option value="es">Áudio ES</option></select>
-    <select title="Realçar a voz (quando a trilha cobre a fala)" value=${x.voz || "auto"} onChange=${async e => { const { error } = await sb.rpc("ajustar_voz", { p_id: x.id, p_voz: e.target.value }); if (error) a.notify(error.message, true); else a.load(); }}><option value="auto">Voz: automático${vozDe({ ...x, voz: null }, (a.itens.find(i => i.id === x.item_id) || {}).titulo) ? " (realça)" : " (normal)"}</option><option value="sim">Voz: realçar</option><option value="nao">Voz: normal</option></select>
+    <select title="Realçar a voz (quando a trilha cobre a fala)" value=${x.voz || "auto"} onChange=${async e => { const { error } = await sb.rpc("ajustar_voz", { p_id: x.id, p_voz: e.target.value }); if (error) a.notify(error.message, true); else a.load(); }}><option value="auto">Voz: automático${vozDe({ ...x, voz: null }, tituloVoz(a, x)) ? " (realça)" : " (normal)"}</option><option value="sim">Voz: realçar</option><option value="nao">Voz: normal</option></select>
+    ${PC && botaoPC(x)}
     <${AvisoLink} url=${x.url} />
   </span>`;
   const arquivos = l => l.length > 0 && html`<div class="pmfiles">${l.map(x => x.tipo === "link" ?
     (ehLinkYouTube(x.url) ? linkYT(x) : html`<a key=${x.id} class="pmf lk" href=${x.url} target="_blank" rel="noopener">🔗 ${x.titulo}</a>`) :
-    html`<button key=${x.id} class="pmf" onClick=${() => baixar(x)}>⬇ ${x.titulo} ${x.tamanho ? "· " + kb(x.tamanho) : ""}</button>`)}</div>`;
+    PC ? html`<span key=${x.id}>${botaoPC(x, x.titulo + (x.tamanho ? " · " + kb(x.tamanho) : ""))}</span>` : html`<button key=${x.id} class="pmf" onClick=${() => baixar(x)}>⬇ ${x.titulo} ${x.tamanho ? "· " + kb(x.tamanho) : ""}</button>`)}</div>`;
   let sec = null;
   return html`<div class="pm">
     <div class="pmtopo"><div class="pmh">
@@ -2206,7 +2254,7 @@ function PainelMidia({ ev, onClose }) {
       ${window.iasdDispositivo && window.iasdDispositivo.alternarBarra && html`<button class="pmf fx" title="Barra que fica por cima das outras janelas (Ctrl+Shift+B)" onClick=${() => window.iasdDispositivo.alternarBarra()}>▭ Barra flutuante</button>`}
       <button class="pmf fx" title="Mostra as linhas que vão para o Louvor JA" onClick=${async () => setPrevia(await exportarLouvorJA(a, ev, null, true))}>👁 Prévia da liturgia</button>
       <button class="pmf" disabled=${!!exp} title="Gera um arquivo para abrir no Louvor JA em Importar Avulsa" onClick=${async () => {
-        try { setExp("Preparando…"); const r = await exportarLouvorJA(a, ev, setExp); setFalhasBaixar(r.falhas); if (r.falhas.length) a.notify("Alguns vídeos não baixaram. Veja a lista no Painel.", true); else a.notify(r.n + " itens prontos para o Louvor JA"); }
+        try { setExp("Preparando…"); const r = await exportarLouvorJA(a, ev, setExp); setFalhasBaixar(r.falhas); if (r.falhas.length) a.notify("Alguns vídeos não baixaram. Veja a lista no Painel.", true); else a.notify(r.n + " itens prontos para o Louvor JA" + (discoPC() ? " · " + r.baixados + " baixado(s), " + r.jaTinha + " já estava(m) na pasta" : "")); verPasta(); }
         catch (e) { a.notify(e.message, true); } finally { setExp(null); } }}>${exp || "⬇ Louvor JA"}</button>
       <button class="pmf fx" onClick=${onClose}>Fechar</button>
     </div></div>
