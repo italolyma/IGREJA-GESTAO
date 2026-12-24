@@ -509,16 +509,43 @@ details.mais summary::-webkit-details-marker{display:none}
 
 /* escala do mês */
 .escbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}.escbar .btn{width:auto}
-.escw{overflow:auto;max-height:72vh;width:min(96vw,1400px);margin-left:calc(50% - min(48vw,700px));border:1px solid var(--borda);border-radius:12px;background:#fff}
-table.esc{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100%}
-table.esc th,table.esc td{border-bottom:1px solid var(--borda);border-right:1px solid var(--borda);padding:6px 7px;text-align:left;vertical-align:top}
-table.esc thead th{position:sticky;top:0;background:#1b2a4a;color:#fff;font-size:10.5px;letter-spacing:.3px;z-index:2;min-width:96px}
-table.esc .stk{position:sticky;left:0;background:#f6f2e9;z-index:1;min-width:104px;white-space:nowrap}table.esc thead .stk{z-index:3;background:#1b2a4a}
-table.esc .stk small{display:block;font-weight:400;color:#7b7a75;font-size:10.5px;max-width:120px;overflow:hidden;text-overflow:ellipsis}
-table.esc td.na{color:#cfc8b8;text-align:center;background:#faf8f3}
-table.esc td.cel{cursor:pointer}table.esc td.cel:hover{background:#fbf6ea}table.esc td.vaz{background:#fffaf0}table.esc td.trc{background:#fff1ec}
-table.esc .nm{white-space:nowrap;font-weight:600;color:#1b2a4a}.nm.confirmado{color:#1e7a46}.nm.troca{color:#c2410c}
-table.esc .mais{color:#c9b98f;font-weight:700}
+.g{flex:1;min-width:0}
+.ezabas{display:flex;gap:22px;border-bottom:1px solid var(--borda);margin:4px 0 14px}.ezabas button{border:0;background:none;padding:10px 0;font-weight:600;color:var(--mut);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px}.ezabas button.on{color:var(--azul);border-color:var(--ouro)}
+.ezmes{display:flex;align-items:center;justify-content:space-between;margin:0 0 12px}.ezmes h2{margin:0;font-size:21px}.ezmes h2::first-letter{text-transform:uppercase}.ezmes button{width:44px;height:44px;border:0;border-radius:50%;background:var(--card);font-size:22px;line-height:1;color:var(--azul);cursor:pointer}
+.ezbar{display:flex;height:8px;border-radius:8px;overflow:hidden;background:#dedbd2}.ezbar i{display:block}.ezbar .c{background:#1f8a4c}.ezbar .t{background:#d9541e}.ezbar .p{background:#d3a53a}
+.ezleg{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px;font-size:13px;color:#55544f}
+.ezd{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none;margin-right:6px;background:#d3a53a}.ezd.confirmado{background:#1f8a4c}.ezd.troca{background:#d9541e}.ezd.vazio{background:#dedbd2}
+.ezac{display:flex;gap:8px;margin:14px 0}.ezac>.btn:first-child{flex:1}.ezac .btn{min-height:46px}
+.ezmenu{position:relative}.ezmenu summary{list-style:none;display:flex;align-items:center;font-size:20px;line-height:1}.ezmenu summary::-webkit-details-marker{display:none}
+.ezmenu>div{position:absolute;right:0;top:52px;z-index:8;background:#fff;border-radius:14px;box-shadow:0 10px 30px rgba(20,25,40,.2);padding:6px;width:250px}.ezmenu>div button{display:block;width:100%;border:0;background:none;text-align:left;padding:12px;border-radius:10px;cursor:pointer;color:var(--txt)}.ezmenu>div button:hover{background:var(--bg)}.ezmenu .del{color:var(--err)!important}
+.ezfil{display:flex;align-items:center;gap:10px;margin:0 0 12px}.ezch{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;min-width:0;flex:1}.ezch::-webkit-scrollbar{display:none}
+.ezch button{flex:none;border:0;border-radius:999px;padding:9px 14px;font-size:13.5px;font-weight:600;background:var(--card);color:#55544f;cursor:pointer}.ezch button.on{background:var(--azul);color:#fff}
+.ezv{flex:none;padding:6px 0!important;white-space:nowrap}
+.ezc{background:#fff;border-radius:16px;margin-bottom:10px;box-shadow:0 1px 2px rgba(30,30,40,.07)}.ezc.pas:not(.ab){opacity:.6}
+.ezh{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;text-align:left;padding:12px 14px;color:var(--txt)}button.ezh{cursor:pointer}.ezh .g b{display:block;font-size:15.5px;line-height:1.25}.ezh .g small{color:var(--mut);font-size:13px}
+.ezdt{width:46px;height:48px;border-radius:12px;background:var(--azul);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none}.ezdt b{font-size:19px;line-height:1}.ezdt small{font-size:11px;margin-top:3px;opacity:.85}
+.ezq{font-size:12.5px;font-weight:600;color:#6a5316;white-space:nowrap}.ezq.t{color:#b3410f}.ezq.v{color:var(--mut)}.ezq.c{color:#1a7340}
+.ezs{color:var(--mut);font-size:20px;line-height:1;transition:transform .15s}.ab .ezs{transform:rotate(90deg)}
+.ezb{padding:0 14px 12px}.ezg h4,.ezt{margin:14px 0 4px;font-size:12.5px;font-weight:600;color:#8a6a2c}
+.ezf{display:flex;align-items:center;gap:10px;padding:5px 0;border-top:1px solid #f0eee8}.ezg h4+.ezf{border-top:0}.ezfn{flex:0 0 42%;font-size:14px;color:#55544f}
+.ezps{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.ezp{display:flex;align-items:center;min-height:36px;border:0;background:none;padding:4px 8px;margin:0 -8px;border-radius:9px;text-align:left;color:var(--txt);font-size:14.5px;font-weight:600;cursor:pointer;max-width:100%}.ezp:disabled{cursor:default;color:var(--txt)}.ezp:not(:disabled):hover{background:#f6f4ef}
+.ezn{overflow:hidden;text-overflow:ellipsis}.ezal{color:#b3410f;font-weight:600;font-size:12px;margin-left:6px}
+.ezp.vago{border:1px dashed #bdb8aa;color:#6d6b64;font-weight:500;margin:0;padding:4px 12px;align-self:flex-start}
+.eztr,.ezat{background:#fff;border-radius:16px;padding:12px 14px;margin-bottom:14px}.eztr{background:#fdf0ea}.eztr h3{margin:0 0 4px;font-size:15px}
+.eztl{display:flex;align-items:center;gap:10px;padding:7px 0}.eztl .mut{font-size:13px}
+.avt{width:38px;height:38px;border-radius:50%;background:#e4e0d4;color:#4a4636;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;flex:none}.avt.confirmado{background:#d8eee0;color:#1a7340}.avt.troca{background:#f9d9cb;color:#a23a0c}.avt.pendente{background:#f4e6c2;color:#6a5316}
+.ezv1{display:flex;align-items:center;gap:12px;width:100%;border:0;border-bottom:1px solid var(--borda);background:none;text-align:left;padding:10px 2px;cursor:pointer;color:var(--txt)}.ezv1:hover{background:rgba(255,255,255,.6)}.ezv1 .g b{display:block;font-size:15px}.ezv1 .g small{display:block;margin-left:0;font-size:12.5px}.ezv1.inat{opacity:.5}
+.ezls{margin-top:8px}
+.ezmy .ezhr{font-size:21px;font-weight:700;color:var(--azul)}.ezst{padding:0 14px;font-size:13.5px;color:#55544f}.ezbt{display:flex;gap:8px;padding:12px 14px 14px}.ezbt .btn{flex:1;min-height:46px}
+.escw{overflow:auto;max-height:72vh;width:min(96vw,1400px);margin-left:calc(50% - min(48vw,700px));border-radius:14px;background:#fff}
+table.esc{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%}
+table.esc th,table.esc td{border-bottom:1px solid #ece9e1;padding:4px 12px;text-align:left;vertical-align:middle}
+table.esc thead th{position:sticky;top:0;background:#fff;color:#55544f;font-size:12.5px;font-weight:600;z-index:2;white-space:nowrap;padding:12px}
+table.esc .stk{position:sticky;left:0;background:#fff;z-index:1;white-space:nowrap}table.esc thead .stk{z-index:3}
+table.esc .stk small{display:block;font-weight:400;color:var(--mut);font-size:11.5px}
+table.esc .ezp{font-size:13px;white-space:nowrap;min-height:32px;max-width:none}table.esc .ezn{max-width:170px;flex:none}
+@media (min-width:900px){.ezl{width:min(94vw,1100px);margin-left:calc(50% - min(47vw,550px));columns:2;column-gap:14px}.ezl .ezc{break-inside:avoid;display:inline-block;width:100%}}
 .card.inst.ban{border:1px solid #d9c690;background:#fffaf0}
 .card.aviso{background:#fff8e6;border:1px solid #f0d28a;font-size:13px}
 .bdg{background:#c2410c;color:#fff;border-radius:9px;padding:0 6px;font-size:11px}
@@ -2577,6 +2604,13 @@ const DSEM = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const ymd = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 const diaDe = ts => ymd(new Date(ts));
 const dmy = s => s.slice(8, 10) + "/" + s.slice(5, 7);
+// nomes gravados em MAIÚSCULAS aparecem na tela como nome normal ("MIN. DE LOUVOR" → "Min. de Louvor")
+const SIGLAS = new Set(["JA", "ES", "MAS", "TV", "IASD", "PG"]);
+const bonito = t => { t = t || ""; if (t !== t.toUpperCase()) return t; return t.split(/(\s+|\/)/).map((w, i) => !w.trim() || SIGLAS.has(w) || /^(\p{L}\.)+\p{L}?$/u.test(w) || w.length < 2 && i > 0 && !/^[AEO]$/.test(w) ? w : i > 0 && /^(DE|DA|DO|DAS|DOS|E|A|O)$/.test(w) ? w.toLowerCase() : w[0] + w.slice(1).toLowerCase()).join(""); };
+const iniciais = n => { const w = (n || "?").trim().split(/\s+/); return ((w[0] || "?")[0] + (w.length > 1 ? w[w.length - 1][0] : "")).toUpperCase(); };
+const Avatar = ({ n, st }) => html`<span class=${"avt" + (st ? " " + st : "")} aria-hidden="true">${iniciais(n)}</span>`;
+const DIAS_LONGOS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+const ST_TXT = { pendente: "Aguardando", confirmado: "Confirmado", troca: "Pediu troca" };
 const STATUS_ESC = { pendente: "", confirmado: "✓", troca: "⇄" };
 const fnVol = async body => { const { data, error } = await sb.functions.invoke("voluntario", { body });
   if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.erro) m = j.erro; } catch (e) {} throw new Error(m); }
@@ -2584,11 +2618,12 @@ const fnVol = async body => { const { data, error } = await sb.functions.invoke(
 const linkVol = t => location.origin + location.pathname + "#escala/" + t;
 const COLS_VOL = "id,nome,telefone,profile_id,ativo,created_at";
 
-function EscalaMes() {
+function EscalaMes({ aba }) {
   const a = useApp();
+  const [vista, setVista] = useState(() => lsLe("escalaVista", "lista")); const [eq, setEq] = useState(""); const [todasTrocas, setTodasTrocas] = useState(false); const [aberto, setAberto] = useState({});
+  const mudaVista = v => { setVista(v); lsGrava("escalaVista", v); };
   const hoje = new Date();
   const [mes, setMes] = useState(() => { const d = new Date(hoje.getFullYear(), hoje.getMonth() + (hoje.getDate() > 20 ? 1 : 0), 1); return d; });
-  const [aba, setAba] = useState("grade");
   const [D, setD] = useState(null);
   const [cel, setCel] = useState(null); // célula aberta para escolher pessoa
   const [volAberto, setVolAberto] = useState(null);
@@ -2705,57 +2740,64 @@ function EscalaMes() {
     w.document.close();
   }
 
+  // equipes para filtrar e agrupar; função sem equipe fica em "Direção do culto"
+  const grupos = [...a.ministerios.filter(m => funcoes.some(f => f.ministerio_id === m.id)).map(m => ({ id: m.id, nome: m.nome.trim() })), ...(funcoes.some(f => !a.ministerios.some(m => m.id === f.ministerio_id)) ? [{ id: "outras", nome: "Direção do culto" }] : [])];
+  const grupoDe = f => a.ministerios.some(m => m.id === f.ministerio_id) ? f.ministerio_id : "outras";
+  const eqOk = grupos.some(g => g.id === eq) ? eq : "";
+  const visiveis = funcoes.filter(f => !eqOk || grupoDe(f) === eqOk);
+  const contar = evs => { const t = { lug: 0, ok: 0, conf: 0, troca: 0 }; evs.forEach(ev => visiveis.forEach(f => { if (!vale(f, ev)) return; const cs = celsDe(ev.id, f.id); t.lug += Math.max(f.qtd, cs.length); t.ok += cs.length; t.conf += cs.filter(c => c.status === "confirmado").length; t.troca += cs.filter(c => c.status === "troca").length; })); return t; };
+  const tot = contar(D.eventos);
+  const proximo = (D.eventos.find(e => new Date(e.fim || e.inicio).getTime() + 2 * 36e5 >= Date.now()) || D.eventos[0] || {}).id;
+  const estaAberto = id => aberto[id] ?? id === proximo;
+  const pessoa = (c, ev, f) => { const bl = c.voluntario_id && bloqueado(c.voluntario_id, diaDe(ev.inicio)); return html`<button key=${c.id} type="button" class=${"ezp " + c.status} disabled=${!a.isLider} title=${ST_TXT[c.status] + (c.motivo ? ": " + c.motivo : "")} onClick=${() => setCel({ ev, f })}>
+    <span class=${"ezd " + c.status}></span><span class="ezn">${bonito(nomeCel(c))}</span>${bl ? html`<small class="ezal">bloqueou o dia</small>` : c.status === "troca" ? html`<small class="ezal">pediu troca</small>` : ""}</button>`; };
+  const vago = (ev, f, k) => a.isLider ? html`<button key=${"v" + k} type="button" class="ezp vago" onClick=${() => setCel({ ev, f })}>Escolher</button>` : html`<span key=${"v" + k} class="ezp vago">Vago</span>`;
+
   return html`
-    <${CabMes} titulo=${titulo} mudaMes=${mudaMes} />
-    <div class="seg" style="margin-top:4px">
-      <button class=${aba === "grade" ? "on" : ""} onClick=${() => setAba("grade")}>Escala</button>
-      <button class=${aba === "pessoas" ? "on" : ""} onClick=${() => setAba("pessoas")}>Pessoas</button>
-      <button class=${aba === "funcoes" ? "on" : ""} onClick=${() => setAba("funcoes")}>Funções</button>
-      <button class=${aba === "trocas" ? "on" : ""} onClick=${() => setAba("trocas")}>Trocas${trocas.length ? html` <span class="bdg">${trocas.length}</span>` : ""}</button>
-    </div>
-    ${aba === "grade" && html`
+    ${aba !== "funcoes" && html`<${CabMes} titulo=${titulo} mudaMes=${mudaMes} />`}
+    ${aba === "escala" && html`
       ${D.eventos.length === 0 ? html`<${CriarCultosMes} mes=${mes} onFeito=${() => { a.load(); carregar(); }} />` : html`
-        ${a.isLider && html`<div class="escbar">
-          <button class="btn sm" disabled=${!!busy} onClick=${gerar}>✨ ${busy === "Gerando…" ? busy : "Preencher automático"}</button>
-          <button class="btn sm ok" disabled=${!!busy} onClick=${publicar}>${busy === "Publicando…" ? busy : "✓ Publicar nos cultos"}</button>
-          <button class="btn sm sec" onClick=${copiarTexto}>Texto p/ WhatsApp</button>
-          <button class="btn sm sec" onClick=${imprimir}>Imprimir</button>
-          <button class="lnk del" onClick=${limpar}>limpar mês</button>
+        <div class="ezres">
+          <div class="ezbar" role="img" aria-label=${tot.ok + " de " + tot.lug + " lugares preenchidos, " + tot.conf + " confirmados"}><i class="c" style=${"width:" + tot.conf / (tot.lug || 1) * 100 + "%"}></i><i class="t" style=${"width:" + tot.troca / (tot.lug || 1) * 100 + "%"}></i><i class="p" style=${"width:" + (tot.ok - tot.conf - tot.troca) / (tot.lug || 1) * 100 + "%"}></i></div>
+          <div class="ezleg"><span><span class="ezd confirmado"></span>${tot.conf} confirmado${tot.conf === 1 ? "" : "s"}</span><span><span class="ezd pendente"></span>${tot.ok - tot.conf - tot.troca} aguardando</span>${tot.troca > 0 && html`<span><span class="ezd troca"></span>${tot.troca} troca${tot.troca > 1 ? "s" : ""}</span>`}<span><span class="ezd vazio"></span>${tot.lug - tot.ok} vago${tot.lug - tot.ok === 1 ? "" : "s"}</span></div>
         </div>
-        <div class="dica" style="margin:6px 0 10px">Toque num quadro para escolher a pessoa. "Preencher automático" só completa os vazios, revezando e respeitando os dias bloqueados. "Publicar" coloca os nomes na equipe de cada culto (sai no PDF).</div>`}
+        ${a.isLider && html`<div class="ezac">
+          <button class="btn" disabled=${!!busy} onClick=${gerar}>${busy === "Gerando…" ? busy : "Gerar escala automática"}</button>
+          <button class="btn sec" disabled=${!!busy} onClick=${publicar} title="Coloca os nomes na equipe de cada culto e no PDF">${busy === "Publicando…" ? busy : "Publicar"}</button>
+          <details class="ezmenu"><summary class="btn sec" aria-label="Mais opções">⋯</summary><div onClick=${e => e.currentTarget.parentNode.removeAttribute("open")}>
+            <button onClick=${copiarTexto}>Copiar texto para o WhatsApp</button><button onClick=${imprimir}>Imprimir</button><button class="del" onClick=${limpar}>Limpar a escala do mês</button></div></details>
+        </div>`}
         ${avisos.length > 0 && html`<div class="card aviso"><div class="row between"><b>Ficaram lugares vazios</b><button class="ib" onClick=${() => setAvisos([])}>✕</button></div>
-          ${[...new Set(avisos.map(x => x.f))].map(fn => { const l = avisos.filter(x => x.f === fn); return html`<div key=${fn} style="margin-top:4px"><b>${fn}</b>: ${l[0].ninguem ? "ninguém cadastrado nesta função — marque quem faz em Pessoas" : "sem ninguém livre em " + l.map(x => x.dia).join(", ")}</div>`; })}</div>`}
-        <div class="escw"><table class="esc">
-          <thead><tr><th class="stk">Culto</th>${funcoes.map(f => html`<th key=${f.id}>${f.nome}</th>`)}</tr></thead>
-          <tbody>${D.eventos.map(ev => { const dia = diaDe(ev.inicio); const d = new Date(ev.inicio); return html`<tr key=${ev.id}>
-            <th class="stk"><b>${DSEM[d.getDay()]} ${dmy(dia)}</b><small>${ev.titulo}</small></th>
-            ${funcoes.map(f => {
-              if (!vale(f, ev)) return html`<td key=${f.id} class="na">—</td>`;
-              const cs = celsDe(ev.id, f.id);
-              return html`<td key=${f.id} class=${"cel" + (cs.length < f.qtd ? " vaz" : "") + (cs.some(c => c.status === "troca") ? " trc" : "")} onClick=${() => a.isLider && setCel({ ev, f })}>
-                ${cs.map(c => html`<div key=${c.id} class=${"nm " + c.status} title=${c.motivo || ""}>${STATUS_ESC[c.status]} ${nomeCel(c)}${c.voluntario_id && bloqueado(c.voluntario_id, dia) ? " ⛔" : ""}</div>`)}
-                ${cs.length < f.qtd && html`<div class="mais">+</div>`}
-              </td>`;
-            })}
-          </tr>`; })}</tbody></table></div>
-        <div class="mut" style="font-size:12px;margin-top:6px">✓ confirmou · ⇄ pediu troca · ⛔ bloqueou o dia</div>
+          ${[...new Set(avisos.map(x => x.f))].map(fn => { const l = avisos.filter(x => x.f === fn); return html`<div key=${fn} style="margin-top:4px"><b>${bonito(fn)}</b>: ${l[0].ninguem ? "ninguém cadastrado nesta função. Marque quem faz em Voluntários" : "sem ninguém livre em " + l.map(x => x.dia).join(", ")}</div>`; })}</div>`}
+        ${trocas.length > 0 && html`<div class="eztr"><h3>Pedidos de troca</h3>${(todasTrocas ? trocas : trocas.slice(0, 2)).map(c => { const ev = D.eventos.find(e => e.id === c.evento_id), f = D.funcoes.find(x => x.id === c.funcao_id);
+          return html`<div class="eztl" key=${c.id}><${Avatar} n=${nomeCel(c)} st="troca" /><div class="g"><b>${bonito(nomeCel(c))}</b><div class="mut">${bonito(f?.nome)} · ${DSEM[new Date(ev.inicio).getDay()]} ${dmy(diaDe(ev.inicio))}</div>${c.motivo && html`<div class="mut">“${c.motivo}”</div>`}</div>
+            ${a.isLider && html`<button class="btn sm" onClick=${() => setCel({ ev, f, troca: c })}>Substituir</button>`}</div>`; })}${trocas.length > 2 && html`<button class="lnk" onClick=${() => setTodasTrocas(!todasTrocas)}>${todasTrocas ? "Mostrar menos" : "Ver todos os " + trocas.length + " pedidos"}</button>`}</div>`}
+        <div class="ezfil"><div class="ezch">${[{ id: "", nome: "Todas" }, ...grupos].map(g => html`<button key=${g.id} type="button" class=${eqOk === g.id ? "on" : ""} onClick=${() => setEq(g.id)}>${g.nome}</button>`)}</div>
+          <button class="lnk ezv" onClick=${() => mudaVista(vista === "lista" ? "tabela" : "lista")}>${vista === "lista" ? "Ver em tabela" : "Ver em cartões"}</button></div>
+        ${vista === "lista" ? html`<div class="ezl">${D.eventos.map(ev => { const d = new Date(ev.inicio), t = contar([ev]), ab = estaAberto(ev.id), passou = d.getTime() + 5 * 36e5 < Date.now();
+          return html`<section class=${"ezc" + (ab ? " ab" : "") + (passou ? " pas" : "")} key=${ev.id}>
+            <button type="button" class="ezh" aria-expanded=${ab} onClick=${() => setAberto({ ...aberto, [ev.id]: !ab })}>
+              <span class="ezdt"><b>${d.getDate()}</b><small>${DSEM[d.getDay()]}</small></span>
+              <span class="g"><b>${ev.titulo}</b><small>${DIAS_LONGOS[d.getDay()]}, ${hhmm(ev.inicio)}</small></span>
+              <span class=${"ezq" + (t.troca ? " t" : t.ok < t.lug ? " v" : t.conf === t.lug ? " c" : "")}>${t.troca ? t.troca + " troca" + (t.troca > 1 ? "s" : "") : t.ok < t.lug ? (t.lug - t.ok) + " vago" + (t.lug - t.ok > 1 ? "s" : "") : t.conf === t.lug ? "Tudo confirmado" : t.conf + "/" + t.lug + " confirmados"}</span>
+              <span class="ezs" aria-hidden="true">›</span></button>
+            ${ab && html`<div class="ezb">${grupos.filter(g => !eqOk || g.id === eqOk).map(g => { const fs = funcoes.filter(f => grupoDe(f) === g.id && vale(f, ev)); return fs.length ? html`<div class="ezg" key=${g.id}>${!eqOk && html`<h4>${g.nome}</h4>`}
+              ${fs.map(f => { const cs = celsDe(ev.id, f.id); return html`<div class="ezf" key=${f.id}><span class="ezfn">${bonito(f.nome)}</span><span class="ezps">${cs.map(c => pessoa(c, ev, f))}${Array.from({ length: Math.max(0, f.qtd - cs.length) }, (_, k) => vago(ev, f, k))}</span></div>`; })}</div>` : ""; })}</div>`}
+          </section>`; })}</div>`
+        : html`<div class="escw"><table class="esc">
+          <thead><tr><th class="stk">Culto</th>${visiveis.map(f => html`<th key=${f.id}>${bonito(f.nome)}</th>`)}</tr></thead>
+          <tbody>${D.eventos.map(ev => { const d = new Date(ev.inicio); return html`<tr key=${ev.id}><th class="stk"><b>${DSEM[d.getDay()]} ${dmy(diaDe(ev.inicio))}</b><small>${ev.titulo}</small></th>
+            ${visiveis.map(f => { if (!vale(f, ev)) return html`<td key=${f.id} class="na"></td>`; const cs = celsDe(ev.id, f.id); return html`<td key=${f.id}>${cs.map(c => pessoa(c, ev, f))}${Array.from({ length: Math.max(0, f.qtd - cs.length) }, (_, k) => vago(ev, f, k))}</td>`; })}</tr>`; })}</tbody></table></div>`}
         ${a.isLider && html`<${CriarCultosMes} mes=${mes} compacto onFeito=${() => { a.load(); carregar(); }} />`}`}`}
-    ${aba === "pessoas" && html`<${EscalaPessoas} D=${D} recarregar=${carregar} abrir=${setVolAberto} vezes=${vezes} />`}
+    ${aba === "voluntarios" && html`<${EscalaPessoas} D=${D} recarregar=${carregar} abrir=${setVolAberto} vezes=${vezes} />`}
     ${aba === "funcoes" && html`<${EscalaFuncoes} D=${D} recarregar=${carregar} />`}
-    ${aba === "trocas" && html`${trocas.length === 0 ? html`<div class="card mut">Nenhum pedido de troca neste mês.</div>` : trocas.map(c => {
-      const ev = D.eventos.find(e => e.id === c.evento_id), f = D.funcoes.find(x => x.id === c.funcao_id);
-      return html`<div class="card" key=${c.id}><div class="row between"><div><b>${nomeCel(c)}</b> pediu troca
-        <div class="mut">${f?.nome} · ${DSEM[new Date(ev.inicio).getDay()]} ${dmy(diaDe(ev.inicio))} · ${ev.titulo}</div>${c.motivo && html`<div style="margin-top:4px">“${c.motivo}”</div>`}</div>
-        ${a.isLider && html`<button class="btn sm" onClick=${() => setCel({ ev, f, troca: c })}>Escolher substituto</button>`}</div></div>`;
-    })}`}
     ${cel && html`<${EscolherPessoa} D=${D} ev=${cel.ev} f=${cel.f} troca=${cel.troca} nomeCel=${nomeCel} vezes=${vezes} bloqueado=${bloqueado} podeFazer=${podeFazer}
       onClose=${() => setCel(null)} onMudou=${carregar} />`}
     ${volAberto && html`<${VoluntarioSheet} v=${volAberto} D=${D} mes=${mes} onClose=${() => setVolAberto(null)} onMudou=${carregar} />`}
   `;
 }
 function CabMes({ titulo, mudaMes }) {
-  return html`<div class="row between" style="margin:6px 0 4px"><button class="ib" style="font-size:22px" onClick=${() => mudaMes(-1)}>‹</button>
-    <h2 style="margin:0;text-transform:capitalize">${titulo}</h2><button class="ib" style="font-size:22px" onClick=${() => mudaMes(1)}>›</button></div>`;
+  return html`<div class="ezmes"><button type="button" aria-label="Mês anterior" onClick=${() => mudaMes(-1)}>‹</button><h2>${titulo}</h2><button type="button" aria-label="Próximo mês" onClick=${() => mudaMes(1)}>›</button></div>`;
 }
 function CriarCultosMes({ mes, onFeito, compacto }) {
   const a = useApp();
@@ -2799,7 +2841,7 @@ function CriarCultosMes({ mes, onFeito, compacto }) {
 }
 function EscolherPessoa({ D, ev, f, troca, nomeCel, vezes, bloqueado, podeFazer, onClose, onMudou }) {
   const a = useApp();
-  const [livre, setLivre] = useState(""); const [todos, setTodos] = useState(false);
+  const [livre, setLivre] = useState(""); const [todos, setTodos] = useState(false); const [q, setQ] = useState("");
   const dia = diaDe(ev.inicio);
   const cs = D.celulas.filter(c => c.evento_id === ev.id && c.funcao_id === f.id);
   const noCulto = new Set(D.celulas.filter(c => c.evento_id === ev.id && c.voluntario_id).map(c => c.voluntario_id));
@@ -2813,20 +2855,23 @@ function EscolherPessoa({ D, ev, f, troca, nomeCel, vezes, bloqueado, podeFazer,
   }
   const tirar = async c => { if (await a.run(sb.from("escala_celulas").delete().eq("id", c.id))) onMudou(); };
   const status = async (c, st) => { if (await a.run(sb.from("escala_celulas").update({ status: st, motivo: st === "troca" ? c.motivo : null }).eq("id", c.id))) onMudou(); };
-  return html`<${Sheet} title=${f.nome + " · " + DSEM[new Date(ev.inicio).getDay()] + " " + dmy(dia)} onClose=${onClose}>
-    ${!troca && cs.length > 0 && html`<div class="card" style="padding:10px 12px">${cs.map(c => html`<div class="row between" key=${c.id} style="padding:4px 0">
-      <span><b>${nomeCel(c)}</b> <span class="mut">${c.status === "confirmado" ? "· confirmou" : c.status === "troca" ? "· pediu troca" : "· aguardando"}</span></span>
-      <span class="row" style="gap:4px">${c.status !== "confirmado" && html`<button class="btn sm ok" title="Marcar como confirmado" onClick=${() => status(c, "confirmado")}>✓</button>`}
-        <button class="btn sm err" onClick=${() => tirar(c)}>Tirar</button></span></div>`)}</div>`}
-    ${troca && html`<div class="card mut" style="padding:10px 12px">Substituir <b>${nomeCel(troca)}</b>${troca.motivo ? " — “" + troca.motivo + "”" : ""}</div>`}
-    ${(troca || cs.length < f.qtd || true) && html`
-      <div class="mut" style="margin:4px 0 6px">${todos ? "Todas as pessoas" : "Quem faz esta função"} · menos escaladas primeiro</div>
-      ${lista.map(({ v, bl, ja, n }) => html`<button key=${v.id} class=${"pss" + (bl || ja ? " ruim" : "")} onClick=${() => (!bl || confirm(v.nome + " bloqueou este dia. Escalar mesmo assim?")) && por(v)}>
-        <span>${v.nome}</span><span class="mut">${bl ? "⛔ bloqueou o dia" : ja ? "já está neste culto" : n + "× no mês"}</span></button>`)}
-      ${lista.length === 0 && html`<div class="mut">Ninguém cadastrado nesta função ainda.</div>`}
-      <button class="lnk" style="margin:6px 0" onClick=${() => setTodos(!todos)}>${todos ? "mostrar só quem faz esta função" : "mostrar todas as pessoas"}</button>
-      <form class="row" style="gap:6px;margin-top:6px" onSubmit=${e => { e.preventDefault(); livre.trim() && por(null, livre.trim().toUpperCase()); }}>
-        <input value=${livre} onInput=${e => setLivre(e.target.value)} placeholder="Ou digite um nome (ex.: BANDA, EQUIPE)" /><button class="btn sm">OK</button></form>`}
+  const busca = q.trim().toLowerCase(), acha = lista.filter(x => !busca || x.v.nome.toLowerCase().includes(busca));
+  const linha = ({ v, bl, ja, n }) => html`<button key=${v.id} type="button" class="ezv1" onClick=${() => (!bl || confirm(bonito(v.nome) + " bloqueou este dia. Escalar mesmo assim?")) && por(v)}>
+    <${Avatar} n=${v.nome} /><span class="g"><b>${bonito(v.nome)}</b>${(bl || ja) && html`<small class="ezal">${bl ? "Bloqueou este dia" : "Já está neste culto"}</small>`}</span><small class="mut">${n === 0 ? "livre no mês" : n + "× no mês"}</small></button>`;
+  const livres = acha.filter(x => !x.bl && !x.ja), outros = acha.filter(x => x.bl || x.ja);
+  return html`<${Sheet} title=${bonito(f.nome)} onClose=${onClose}>
+    <div class="mut" style="margin:-4px 0 12px">${DIAS_LONGOS[new Date(ev.inicio).getDay()]}, ${dmy(dia)} · ${ev.titulo}</div>
+    ${!troca && cs.length > 0 && html`<div class="ezat">${cs.map(c => html`<div class="eztl" key=${c.id}><${Avatar} n=${nomeCel(c)} st=${c.status} />
+      <div class="g"><b>${bonito(nomeCel(c))}</b><div class="mut">${ST_TXT[c.status]}</div></div>
+      ${c.status !== "confirmado" && html`<button class="btn sm ok" onClick=${() => status(c, "confirmado")}>Confirmar</button>`}<button class="btn sm sec" onClick=${() => tirar(c)}>Tirar</button></div>`)}</div>`}
+    ${troca && html`<div class="ezat"><div class="eztl"><${Avatar} n=${nomeCel(troca)} st="troca" /><div class="g">Substituir <b>${bonito(nomeCel(troca))}</b>${troca.motivo && html`<div class="mut">“${troca.motivo}”</div>`}</div></div></div>`}
+    <input type="search" value=${q} onInput=${e => setQ(e.target.value)} placeholder="Buscar pessoa" aria-label="Buscar pessoa" />
+    ${livres.length > 0 && html`<h4 class="ezt">Disponíveis (${livres.length})</h4>${livres.map(linha)}`}
+    ${outros.length > 0 && html`<h4 class="ezt">Não disponíveis (${outros.length})</h4>${outros.map(linha)}`}
+    ${acha.length === 0 && html`<div class="empty">${busca ? "Ninguém com esse nome aqui." : "Ninguém cadastrado nesta função ainda."}</div>`}
+    <button class="lnk" style="margin:6px 0 12px" onClick=${() => setTodos(!todos)}>${todos ? "Mostrar só quem faz esta função" : "Mostrar todas as pessoas"}</button>
+    <form class="row" style="gap:6px" onSubmit=${e => { e.preventDefault(); livre.trim() && por(null, livre.trim().toUpperCase()); }}>
+      <input value=${livre} onInput=${e => setLivre(e.target.value)} placeholder="Ou digite: banda, convidado…" /><button class="btn sm">Usar</button></form>
   </${Sheet}>`;
 }
 function EscalaPessoas({ D, recarregar, abrir, vezes }) {
@@ -2834,14 +2879,16 @@ function EscalaPessoas({ D, recarregar, abrir, vezes }) {
   const [busca, setBusca] = useState(""); const [novo, setNovo] = useState("");
   async function add(e) { e.preventDefault(); if (!novo.trim()) return; if (await a.run(sb.from("voluntarios").insert({ nome: novo.trim().toUpperCase() }), "Pessoa adicionada")) { setNovo(""); recarregar(); } }
   const lista = D.vols.filter(v => v.nome.toLowerCase().includes(busca.toLowerCase()));
+  const semFone = D.vols.filter(v => v.ativo && !v.telefone).length;
   return html`
-    ${a.isLider && html`<${LinksCadastro} />`}
-    ${a.isLider && html`<form class="row" style="gap:6px;margin:6px 0 10px" onSubmit=${add}><input value=${novo} onInput=${e => setNovo(e.target.value)} placeholder="Nome de quem serve" /><button class="btn sm">Adicionar</button></form>`}
-    <input placeholder="Buscar…" value=${busca} onInput=${e => setBusca(e.target.value)} style="margin-bottom:8px" />
-    ${lista.map(v => { const fs = D.vf.filter(x => x.voluntario_id === v.id).map(x => D.funcoes.find(f => f.id === x.funcao_id)?.nome).filter(Boolean); const bl = D.bloq.filter(b => b.voluntario_id === v.id).length;
-      return html`<div class=${"card vol" + (v.ativo ? "" : " inat")} key=${v.id} onClick=${() => abrir(v)}>
-        <div class="row between"><b>${v.nome}</b><span class="mut" style="font-size:12px">${vezes(v.id)}× no mês${bl ? " · ⛔ " + bl + " dia" + (bl > 1 ? "s" : "") : ""}</span></div>
-        <div class="mut" style="font-size:13px">${fs.length ? fs.join(" · ") : "sem função — toque para escolher"}</div></div>`; })}
+    <input type="search" placeholder="Buscar voluntário" aria-label="Buscar voluntário" value=${busca} onInput=${e => setBusca(e.target.value)} />
+    ${a.isLider && semFone > 0 && html`<div class="mut" style="margin:8px 2px 0">${semFone} de ${D.vols.filter(v => v.ativo).length} ainda sem WhatsApp. Toque na pessoa para completar.</div>`}
+    <div class="ezls">${lista.map(v => { const fs = D.vf.filter(x => x.voluntario_id === v.id).map(x => bonito(D.funcoes.find(f => f.id === x.funcao_id)?.nome)).filter(Boolean); const bl = D.bloq.filter(b => b.voluntario_id === v.id).length;
+      return html`<button type="button" class=${"ezv1" + (v.ativo ? "" : " inat")} key=${v.id} onClick=${() => abrir(v)}><${Avatar} n=${v.nome} />
+        <span class="g"><b>${bonito(v.nome)}</b><small class="mut">${fs.length ? fs.slice(0, 3).join(", ") + (fs.length > 3 ? " e mais " + (fs.length - 3) : "") : "Sem função, toque para escolher"}</small>${bl > 0 && html`<small class="ezal">${bl + " dia" + (bl > 1 ? "s" : "") + " bloqueado" + (bl > 1 ? "s" : "")}</small>`}</span>
+        <small class="mut" style="text-align:right">${vezes(v.id)}× no mês${!v.telefone && a.isLider ? html`<br />sem WhatsApp` : ""}</small></button>`; })}</div>
+    ${lista.length === 0 && html`<div class="empty">Ninguém encontrado.</div>`}
+    ${a.isLider && html`<form class="row" style="gap:6px;margin:14px 0" onSubmit=${add}><input value=${novo} onInput=${e => setNovo(e.target.value)} placeholder="Nome do novo voluntário" /><button class="btn">Adicionar</button></form>`}
   `;
 }
 function VoluntarioSheet({ v, D, mes, onClose, onMudou }) {
@@ -2887,7 +2934,7 @@ function MiniCal({ mes, marcado, escalado, onDia, minData }) {
       class=${"mcd" + (marcado(d) ? " blq" : "") + (escalado && escalado(d) ? " esc" : "") + (ymd(d) === ymd(new Date()) ? " hj" : "")} onClick=${() => onDia && onDia(d)}>${d.getDate()}</button>` : html`<span key=${i}></span>`)}</div>`;
 }
 function EscalaFuncoes({ D, recarregar }) {
-  const a = useApp();
+  const a = useApp(); const [abre, setAbre] = useState(null);
   const [novo, setNovo] = useState("");
   const up = async (f, d) => { if (await a.run(sb.from("funcoes_escala").update(d).eq("id", f.id))) recarregar(); };
   async function add(e) { e.preventDefault(); if (!novo.trim()) return; const ordem = Math.max(0, ...D.funcoes.map(f => f.ordem)) + 1;
@@ -2896,18 +2943,18 @@ function EscalaFuncoes({ D, recarregar }) {
     [l[i], l[j]] = [l[j], l[i]]; await Promise.all(l.map((x, n) => sb.from("funcoes_escala").update({ ordem: n + 1 }).eq("id", x.id))); recarregar(); }
   const togDia = (f, d) => { const s = new Set(f.dias || []); s.has(d) ? s.delete(d) : s.add(d); up(f, { dias: s.size ? [...s].sort() : null }); };
   return html`
-    <div class="dica" style="margin:6px 0 10px">As funções viram as colunas da escala e os nomes da equipe no PDF. Marque os dias em que cada uma entra (nenhum marcado = todos os cultos).</div>
+    <div class="dica" style="margin:6px 0 10px">As funções aparecem em cada culto da escala e viram os nomes da equipe no PDF. Marque os dias em que cada uma entra (nenhum marcado = todos os cultos).</div>
     ${D.funcoes.map(f => html`<div class=${"card" + (f.ativo ? "" : " inat")} key=${f.id} style="padding:10px 12px">
-      <div class="row between"><b>${f.nome}</b><span class="row" style="gap:2px">
+      <div class="row between"><div class="g"><b>${bonito(f.nome)}</b><div class="mut" style="font-size:12.5px">${[f.dias && f.dias.length ? f.dias.map(d => DSEM[d]).join(", ") : "Todos os cultos", f.qtd + (f.qtd > 1 ? " pessoas" : " pessoa"), (a.ministerios.find(m => m.id === f.ministerio_id) || {}).nome, f.mensal && "a mesma no mês", !f.ativo && "desativada"].filter(Boolean).join(" · ")}</div></div><span class="row" style="gap:2px">${a.isLider && html`<button class="lnk" style="padding:0 6px" onClick=${() => setAbre(abre === f.id ? null : f.id)}>${abre === f.id ? "Fechar" : "Editar"}</button>`}
         ${a.isLider && html`<button class="ib" onClick=${() => mover(f, -1)}>↑</button><button class="ib" onClick=${() => mover(f, 1)}>↓</button>`}</span></div>
-      <div class="row" style="gap:10px;flex-wrap:wrap;align-items:center;margin-top:6px">
+      ${abre === f.id && html`<div class="row" style="gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px">
         <div class="dsem">${DSEM.map((d, i) => html`<button key=${i} type="button" disabled=${!a.isLider} class=${(f.dias || []).includes(i) ? "on" : ""} onClick=${() => togDia(f, i)}>${d[0]}</button>`)}</div>
         <label class="row" style="gap:4px;margin:0;align-items:center">pessoas <select style="width:auto" disabled=${!a.isLider} value=${f.qtd} onChange=${e => up(f, { qtd: +e.target.value })}>${[1, 2, 3, 4].map(n => html`<option value=${n}>${n}</option>`)}</select></label>
         <select style="width:auto" disabled=${!a.isLider} value=${f.ministerio_id || ""} onChange=${e => up(f, { ministerio_id: e.target.value || null })}><option value="">sem equipe</option>${a.ministerios.map(m => html`<option value=${m.id}>${m.nome}</option>`)}</select>
         <label class="row" style="gap:4px;margin:0;align-items:center" title="A mesma pessoa no mês inteiro"><input type="checkbox" style="width:auto" disabled=${!a.isLider} checked=${f.mensal} onChange=${e => up(f, { mensal: e.target.checked })} /> do mês</label>
         <label class="row" style="gap:4px;margin:0;align-items:center"><input type="checkbox" style="width:auto" disabled=${!a.isLider} checked=${f.ativo} onChange=${e => up(f, { ativo: e.target.checked })} /> ativa</label>
         ${a.isLider && html`<button class="lnk del" onClick=${() => confirm(`Excluir a função ${f.nome}? Sai também da escala.`) && up && a.run(sb.from("funcoes_escala").delete().eq("id", f.id)).then(recarregar)}>excluir</button>`}
-      </div></div>`)}
+      </div>`}</div>`)}
     ${a.isLider && html`<form class="row" style="gap:6px;margin-top:8px" onSubmit=${add}><input value=${novo} onInput=${e => setNovo(e.target.value)} placeholder="Nova função (ex.: RECEPÇÃO)" /><button class="btn sm">Criar</button></form>`}
   `;
 }
@@ -2932,16 +2979,17 @@ function MinhaEscalaLink({ token }) {
   return html`<div class="cvw">
     <div class="cvh"><div class="cvlogo">IASD Central de Imperatriz</div><div class="mut">Minha escala</div></div>
     ${erro ? html`<div class="card" style="text-align:center"><h3>Link indisponível</h3><div class="mut">${erro}</div></div>` : !d ? html`<div class="empty">Carregando…</div>` : html`
-      <div class="card"><h2 style="margin:0">Olá, ${d.nome.split(" ")[0]}!</h2><div class="mut">Aqui você vê quando está escalado e avisa os dias em que não pode.</div></div>
+      <div class="card"><h2 style="margin:0">Olá, ${bonito(d.nome.split(" ")[0])}!</h2><div class="mut">Aqui você vê quando está escalado e avisa os dias em que não pode.</div></div>
       <h3 style="margin:14px 4px 6px">Próximas escalas</h3>
       ${d.escalas.length === 0 && html`<div class="card mut">Você não está escalado nos próximos cultos.</div>`}
-      ${d.escalas.map(e => { const dt = new Date(e.inicio); return html`<div class=${"card escv " + e.status} key=${e.id}>
-        <div class="row between"><div><b>${DSEM[dt.getDay()]} ${dmy(diaDe(e.inicio))} · ${dt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</b><div>${e.funcao}</div><div class="mut" style="font-size:13px">${e.evento}</div></div>
-          <div style="text-align:right">${e.status === "confirmado" ? html`<span class="ok-t">✓ Confirmado</span>` : e.status === "troca" ? html`<span class="trc-t">⇄ Troca pedida</span>` : ""}</div></div>
-        <div class="row" style="gap:8px;margin-top:8px">
-          ${e.status !== "confirmado" && html`<button class="btn sm ok" disabled=${busy} onClick=${() => age({ acao: "confirmar", id: e.id })}>✓ Confirmo</button>`}
-          ${e.status !== "troca" ? html`<button class="btn sm sec" disabled=${busy} onClick=${() => { const m = prompt("Por que precisa trocar? (o líder vai ver)"); if (m !== null) age({ acao: "troca", id: e.id, motivo: m }); }}>⇄ Preciso trocar</button>`
-            : html`<button class="lnk" onClick=${() => age({ acao: "desfazer", id: e.id })}>cancelar pedido de troca</button>`}
+      ${d.escalas.map(e => { const dt = new Date(e.inicio); return html`<div class="ezc ab ezmy" key=${e.id}>
+        <div class="ezh"><span class="ezdt"><b>${dt.getDate()}</b><small>${DSEM[dt.getDay()]}</small></span>
+          <span class="g"><b>${bonito(e.funcao)}</b><small>${e.evento}</small></span><span class="ezhr">${hhmm(e.inicio)}</span></div>
+        <div class="ezst"><span class=${"ezd " + e.status}></span>${e.status === "confirmado" ? "Você confirmou" : e.status === "troca" ? "Troca pedida ao líder" : "Falta confirmar"}</div>
+        <div class="ezbt">
+          ${e.status !== "troca" ? html`<button class="btn sec" disabled=${busy} onClick=${() => { const m = prompt("Por que precisa trocar? (o líder vai ver)"); if (m !== null) age({ acao: "troca", id: e.id, motivo: m }); }}>Preciso trocar</button>`
+            : html`<button class="btn sec" disabled=${busy} onClick=${() => age({ acao: "desfazer", id: e.id })}>Cancelar pedido</button>`}
+          ${e.status !== "confirmado" && html`<button class="btn" disabled=${busy} onClick=${() => age({ acao: "confirmar", id: e.id })}>Confirmar</button>`}
         </div></div>`; })}
       <h3 style="margin:16px 4px 6px">Dias em que não posso</h3>
       <div class="card">
@@ -2999,12 +3047,13 @@ function CadastroEquipe({ token }) {
 
 function Equipes() {
   const a = useApp();
-  const [aba, setAba] = useState("escala");
+  const [aba, setAba] = useState("escala"); const conf = ["funcoes", "equipes", "pessoas"].includes(aba);
   const [editMin, setEditMin] = useState(null);
   const [busca, setBusca] = useState("");
   return html`
-    <div class="seg" style="margin-top:4px"><button class=${aba === "escala" ? "on" : ""} onClick=${() => setAba("escala")}>Escala do mês</button><button class=${aba === "equipes" ? "on" : ""} onClick=${() => setAba("equipes")}>Equipes</button><button class=${aba === "pessoas" ? "on" : ""} onClick=${() => setAba("pessoas")}>Pessoas (${a.profiles.length})</button></div>
-    ${aba === "escala" ? html`<${EscalaMes} />` : aba === "equipes" ? html`
+    <div class="ezabas"><button class=${aba === "escala" ? "on" : ""} onClick=${() => setAba("escala")}>Escala</button><button class=${aba === "voluntarios" ? "on" : ""} onClick=${() => setAba("voluntarios")}>Voluntários</button><button class=${conf ? "on" : ""} onClick=${() => setAba("funcoes")}>Configurar</button></div>
+    ${conf && html`<div class="ezch" style="margin-bottom:12px"><button class=${aba === "funcoes" ? "on" : ""} onClick=${() => setAba("funcoes")}>Funções</button><button class=${aba === "equipes" ? "on" : ""} onClick=${() => setAba("equipes")}>Equipes e links</button><button class=${aba === "pessoas" ? "on" : ""} onClick=${() => setAba("pessoas")}>Contas do app (${a.profiles.length})</button></div>`}
+    ${["escala", "voluntarios", "funcoes"].includes(aba) ? html`<${EscalaMes} aba=${aba} />` : aba === "equipes" ? html`
       ${a.isLider && html`<${LinksCadastro} />`}
       ${a.isAdmin && html`<button class="btn" style="margin-bottom:10px" onClick=${() => setEditMin({})}>+ Nova equipe</button>`}
       ${a.ministerios.map(m => html`<${MinisterioCard} key=${m.id} m=${m} onEdit=${() => setEditMin(m)} />`)}
