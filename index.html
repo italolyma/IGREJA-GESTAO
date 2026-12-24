@@ -1068,7 +1068,9 @@ function Main({ uid }) {
     const lidera = mid => isAdmin || d.ministerios.some(m => m.id === mid && m.lider_id === uid);
     const nome = id => (d.profiles.find(p => p.id === id) || {}).nome || "—";
     const run = async (p, ok) => { const { error } = await p; if (error) { notify(error.message, true); return false; } if (ok) notify(ok); await load(); return true; };
-    return { ...d, me, uid, isAdmin, isLider, lidera, nome, run, notify, load, offline, abrirEvento: setEventoAberto, imprimir: setPrintEv, painel: setPainelEv };
+    // escala: cada líder cuida da própria equipe; admin cuida de todas (o banco também trava)
+    const minhasEquipes = d.ministerios.filter(m => lidera(m.id)); const cuidaEscala = isAdmin || minhasEquipes.length > 0;
+    return { ...d, me, uid, isAdmin, isLider, lidera, minhasEquipes, cuidaEscala, nome, run, notify, load, offline, abrirEvento: setEventoAberto, imprimir: setPrintEv, painel: setPainelEv };
   }, [d, uid, load, notify, offline]);
 
   if (!ctx) return html`<div class="empty">Carregando…</div>`;
@@ -2620,7 +2622,7 @@ const COLS_VOL = "id,nome,telefone,profile_id,ativo,created_at";
 
 function EscalaMes({ aba }) {
   const a = useApp();
-  const [vista, setVista] = useState(() => lsLe("escalaVista", "lista")); const [eq, setEq] = useState(""); const [todasTrocas, setTodasTrocas] = useState(false); const [aberto, setAberto] = useState({});
+  const [vista, setVista] = useState(() => lsLe("escalaVista", "lista")); const [eq, setEq] = useState(() => !a.isAdmin && a.minhasEquipes.length === 1 ? a.minhasEquipes[0].id : ""); const [todasTrocas, setTodasTrocas] = useState(false); const [aberto, setAberto] = useState({});
   const mudaVista = v => { setVista(v); lsGrava("escalaVista", v); };
   const hoje = new Date();
   const [mes, setMes] = useState(() => { const d = new Date(hoje.getFullYear(), hoje.getMonth() + (hoje.getDate() > 20 ? 1 : 0), 1); return d; });
@@ -2661,7 +2663,17 @@ function EscalaMes({ aba }) {
   const bloqueado = (vid, dia) => D.bloq.some(b => b.voluntario_id === vid && b.data === dia);
   const vezes = vid => D.celulas.filter(c => c.voluntario_id === vid).length;
   const podeFazer = (vid, fid) => D.vf.some(x => x.voluntario_id === vid && x.funcao_id === fid);
-  const trocas = D.celulas.filter(c => c.status === "troca");
+  const cuida = f => !!f && a.lidera(f.ministerio_id);
+  const trocas = D.celulas.filter(c => c.status === "troca" && cuida(D.funcoes.find(f => f.id === c.funcao_id)));
+
+  // equipes para filtrar e agrupar; função sem equipe fica em "Direção do culto"
+  const grupos = [...a.ministerios.filter(m => funcoes.some(f => f.ministerio_id === m.id)).map(m => ({ id: m.id, nome: m.nome.trim() })), ...(funcoes.some(f => !a.ministerios.some(m => m.id === f.ministerio_id)) ? [{ id: "outras", nome: "Direção do culto" }] : [])];
+  const grupoDe = f => a.ministerios.some(m => m.id === f.ministerio_id) ? f.ministerio_id : "outras";
+  const eqOk = grupos.some(g => g.id === eq) ? eq : "";
+  const visiveis = funcoes.filter(f => !eqOk || grupoDe(f) === eqOk);
+  const minhas = visiveis.filter(cuida); // o que os botões alteram: o que a pessoa lidera, dentro do filtro
+  const nomeEq = eqOk ? grupos.find(g => g.id === eqOk).nome : "";
+  const rotuloEq = nomeEq ? " de " + nomeEq : a.isAdmin ? "" : " das suas equipes";
 
   async function gerar() {
     setBusy("Gerando…");
@@ -2670,10 +2682,10 @@ function EscalaMes({ aba }) {
     const ultimo = {};
     const noEvento = evId => new Set([...D.celulas, ...novos].filter(c => c.evento_id === evId && c.voluntario_id).map(c => c.voluntario_id));
     const mensal = {}; // funções "do mês": a mesma pessoa no mês inteiro
-    for (const f of funcoes.filter(f => f.mensal)) { const c = D.celulas.find(c => c.funcao_id === f.id && c.voluntario_id); if (c) mensal[f.id] = c.voluntario_id; }
+    for (const f of minhas.filter(f => f.mensal)) { const c = D.celulas.find(c => c.funcao_id === f.id && c.voluntario_id); if (c) mensal[f.id] = c.voluntario_id; }
     for (const ev of D.eventos) {
       const dia = diaDe(ev.inicio);
-      for (const f of funcoes) {
+      for (const f of minhas) {
         if (!vale(f, ev)) continue;
         let falta = f.qtd - celsDe(ev.id, f.id).length - novos.filter(c => c.evento_id === ev.id && c.funcao_id === f.id).length;
         while (falta-- > 0) {
@@ -2695,14 +2707,14 @@ function EscalaMes({ aba }) {
     setAvisos(avisos);
   }
   async function limpar() {
-    if (!confirm(`Apagar toda a escala de ${titulo}? (os cultos continuam)`)) return;
-    await a.run(sb.from("escala_celulas").delete().in("evento_id", D.eventos.map(e => e.id)), "Escala apagada"); carregar();
+    if (!confirm(`Apagar a escala de ${titulo}${rotuloEq}? (os cultos continuam)`)) return;
+    await a.run(sb.from("escala_celulas").delete().in("evento_id", D.eventos.map(e => e.id)).in("funcao_id", minhas.map(f => f.id)), "Escala apagada"); carregar();
   }
   async function publicar() {
     setBusy("Publicando…");
     try {
       for (const ev of D.eventos) {
-        const linhas = funcoes.filter(f => vale(f, ev)).map(f => ({ f, nomes: celsDe(ev.id, f.id).map(nomeCel).filter(Boolean) })).filter(x => x.nomes.length);
+        const linhas = minhas.filter(f => vale(f, ev)).map(f => ({ f, nomes: celsDe(ev.id, f.id).map(nomeCel).filter(Boolean) })).filter(x => x.nomes.length);
         if (!linhas.length) continue;
         const nomesF = linhas.map(x => x.f.nome);
         const atuais = a.equipe.filter(q => q.evento_id === ev.id);
@@ -2716,9 +2728,9 @@ function EscalaMes({ aba }) {
     setBusy("");
   }
   function texto() {
-    let t = `*ESCALA – ${titulo.toUpperCase()}*\n`;
+    let t = `*ESCALA${eqOk ? " " + nomeEq.toUpperCase() : ""} – ${titulo.toUpperCase()}*\n`;
     for (const ev of D.eventos) {
-      const ls = funcoes.filter(f => vale(f, ev)).map(f => [f.nome, celsDe(ev.id, f.id).map(nomeCel).filter(Boolean).join(" / ")]).filter(x => x[1]);
+      const ls = visiveis.filter(f => vale(f, ev)).map(f => [f.nome, celsDe(ev.id, f.id).map(nomeCel).filter(Boolean).join(" / ")]).filter(x => x[1]);
       if (!ls.length) continue;
       const d = new Date(ev.inicio);
       t += `\n*${DSEM[d.getDay()]} ${dmy(diaDe(ev.inicio))} · ${ev.titulo}*\n` + ls.map(([f, n]) => `• ${f}: ${n}`).join("\n") + "\n";
@@ -2727,7 +2739,7 @@ function EscalaMes({ aba }) {
   }
   async function copiarTexto() { const t = texto(); try { await navigator.clipboard.writeText(t); a.notify("Texto copiado — é só colar no grupo"); } catch (e) { prompt("Copie:", t); } }
   function imprimir() {
-    const cols = funcoes.filter(f => D.eventos.some(ev => vale(f, ev)));
+    const cols = visiveis.filter(f => D.eventos.some(ev => vale(f, ev)));
     const esc = s => String(s || "").replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
     const linhas = D.eventos.map(ev => `<tr><th>${DSEM[new Date(ev.inicio).getDay()]} ${dmy(diaDe(ev.inicio))}<small>${esc(ev.titulo)}</small></th>${cols.map(f => `<td>${vale(f, ev) ? esc(celsDe(ev.id, f.id).map(nomeCel).join(" / ")) : "—"}</td>`).join("")}</tr>`).join("");
     const w = window.open("", "_blank");
@@ -2740,18 +2752,13 @@ function EscalaMes({ aba }) {
     w.document.close();
   }
 
-  // equipes para filtrar e agrupar; função sem equipe fica em "Direção do culto"
-  const grupos = [...a.ministerios.filter(m => funcoes.some(f => f.ministerio_id === m.id)).map(m => ({ id: m.id, nome: m.nome.trim() })), ...(funcoes.some(f => !a.ministerios.some(m => m.id === f.ministerio_id)) ? [{ id: "outras", nome: "Direção do culto" }] : [])];
-  const grupoDe = f => a.ministerios.some(m => m.id === f.ministerio_id) ? f.ministerio_id : "outras";
-  const eqOk = grupos.some(g => g.id === eq) ? eq : "";
-  const visiveis = funcoes.filter(f => !eqOk || grupoDe(f) === eqOk);
   const contar = evs => { const t = { lug: 0, ok: 0, conf: 0, troca: 0 }; evs.forEach(ev => visiveis.forEach(f => { if (!vale(f, ev)) return; const cs = celsDe(ev.id, f.id); t.lug += Math.max(f.qtd, cs.length); t.ok += cs.length; t.conf += cs.filter(c => c.status === "confirmado").length; t.troca += cs.filter(c => c.status === "troca").length; })); return t; };
   const tot = contar(D.eventos);
   const proximo = (D.eventos.find(e => new Date(e.fim || e.inicio).getTime() + 2 * 36e5 >= Date.now()) || D.eventos[0] || {}).id;
   const estaAberto = id => aberto[id] ?? id === proximo;
-  const pessoa = (c, ev, f) => { const bl = c.voluntario_id && bloqueado(c.voluntario_id, diaDe(ev.inicio)); return html`<button key=${c.id} type="button" class=${"ezp " + c.status} disabled=${!a.isLider} title=${ST_TXT[c.status] + (c.motivo ? ": " + c.motivo : "")} onClick=${() => setCel({ ev, f })}>
+  const pessoa = (c, ev, f) => { const bl = c.voluntario_id && bloqueado(c.voluntario_id, diaDe(ev.inicio)); return html`<button key=${c.id} type="button" class=${"ezp " + c.status} disabled=${!cuida(f)} title=${ST_TXT[c.status] + (c.motivo ? ": " + c.motivo : "")} onClick=${() => setCel({ ev, f })}>
     <span class=${"ezd " + c.status}></span><span class="ezn">${bonito(nomeCel(c))}</span>${bl ? html`<small class="ezal">bloqueou o dia</small>` : c.status === "troca" ? html`<small class="ezal">pediu troca</small>` : ""}</button>`; };
-  const vago = (ev, f, k) => a.isLider ? html`<button key=${"v" + k} type="button" class="ezp vago" onClick=${() => setCel({ ev, f })}>Escolher</button>` : html`<span key=${"v" + k} class="ezp vago">Vago</span>`;
+  const vago = (ev, f, k) => cuida(f) ? html`<button key=${"v" + k} type="button" class="ezp vago" onClick=${() => setCel({ ev, f })}>Escolher</button>` : html`<span key=${"v" + k} class="ezp vago">Vago</span>`;
 
   return html`
     ${aba !== "funcoes" && html`<${CabMes} titulo=${titulo} mudaMes=${mudaMes} />`}
@@ -2761,8 +2768,9 @@ function EscalaMes({ aba }) {
           <div class="ezbar" role="img" aria-label=${tot.ok + " de " + tot.lug + " lugares preenchidos, " + tot.conf + " confirmados"}><i class="c" style=${"width:" + tot.conf / (tot.lug || 1) * 100 + "%"}></i><i class="t" style=${"width:" + tot.troca / (tot.lug || 1) * 100 + "%"}></i><i class="p" style=${"width:" + (tot.ok - tot.conf - tot.troca) / (tot.lug || 1) * 100 + "%"}></i></div>
           <div class="ezleg"><span><span class="ezd confirmado"></span>${tot.conf} confirmado${tot.conf === 1 ? "" : "s"}</span><span><span class="ezd pendente"></span>${tot.ok - tot.conf - tot.troca} aguardando</span>${tot.troca > 0 && html`<span><span class="ezd troca"></span>${tot.troca} troca${tot.troca > 1 ? "s" : ""}</span>`}<span><span class="ezd vazio"></span>${tot.lug - tot.ok} vago${tot.lug - tot.ok === 1 ? "" : "s"}</span></div>
         </div>
-        ${a.isLider && html`<div class="ezac">
-          <button class="btn" disabled=${!!busy} onClick=${gerar}>${busy === "Gerando…" ? busy : "Gerar escala automática"}</button>
+        ${a.cuidaEscala && minhas.length === 0 && html`<div class="mut" style="margin:12px 2px">${eqOk ? "Você está vendo a escala de " + nomeEq + ". Só o líder dela ou o admin pode mudar." : "Sua equipe ainda não tem funções na escala. Crie em Configurar."}</div>`}
+        ${minhas.length > 0 && html`<div class="ezac">
+          <button class="btn" disabled=${!!busy} onClick=${gerar}>${busy === "Gerando…" ? busy : (nomeEq ? "Gerar escala de " + nomeEq : "Gerar escala automática")}</button>
           <button class="btn sec" disabled=${!!busy} onClick=${publicar} title="Coloca os nomes na equipe de cada culto e no PDF">${busy === "Publicando…" ? busy : "Publicar"}</button>
           <details class="ezmenu"><summary class="btn sec" aria-label="Mais opções">⋯</summary><div onClick=${e => e.currentTarget.parentNode.removeAttribute("open")}>
             <button onClick=${copiarTexto}>Copiar texto para o WhatsApp</button><button onClick=${imprimir}>Imprimir</button><button class="del" onClick=${limpar}>Limpar a escala do mês</button></div></details>
@@ -2771,7 +2779,7 @@ function EscalaMes({ aba }) {
           ${[...new Set(avisos.map(x => x.f))].map(fn => { const l = avisos.filter(x => x.f === fn); return html`<div key=${fn} style="margin-top:4px"><b>${bonito(fn)}</b>: ${l[0].ninguem ? "ninguém cadastrado nesta função. Marque quem faz em Voluntários" : "sem ninguém livre em " + l.map(x => x.dia).join(", ")}</div>`; })}</div>`}
         ${trocas.length > 0 && html`<div class="eztr"><h3>Pedidos de troca</h3>${(todasTrocas ? trocas : trocas.slice(0, 2)).map(c => { const ev = D.eventos.find(e => e.id === c.evento_id), f = D.funcoes.find(x => x.id === c.funcao_id);
           return html`<div class="eztl" key=${c.id}><${Avatar} n=${nomeCel(c)} st="troca" /><div class="g"><b>${bonito(nomeCel(c))}</b><div class="mut">${bonito(f?.nome)} · ${DSEM[new Date(ev.inicio).getDay()]} ${dmy(diaDe(ev.inicio))}</div>${c.motivo && html`<div class="mut">“${c.motivo}”</div>`}</div>
-            ${a.isLider && html`<button class="btn sm" onClick=${() => setCel({ ev, f, troca: c })}>Substituir</button>`}</div>`; })}${trocas.length > 2 && html`<button class="lnk" onClick=${() => setTodasTrocas(!todasTrocas)}>${todasTrocas ? "Mostrar menos" : "Ver todos os " + trocas.length + " pedidos"}</button>`}</div>`}
+            <button class="btn sm" onClick=${() => setCel({ ev, f, troca: c })}>Substituir</button></div>`; })}${trocas.length > 2 && html`<button class="lnk" onClick=${() => setTodasTrocas(!todasTrocas)}>${todasTrocas ? "Mostrar menos" : "Ver todos os " + trocas.length + " pedidos"}</button>`}</div>`}
         <div class="ezfil"><div class="ezch">${[{ id: "", nome: "Todas" }, ...grupos].map(g => html`<button key=${g.id} type="button" class=${eqOk === g.id ? "on" : ""} onClick=${() => setEq(g.id)}>${g.nome}</button>`)}</div>
           <button class="lnk ezv" onClick=${() => mudaVista(vista === "lista" ? "tabela" : "lista")}>${vista === "lista" ? "Ver em tabela" : "Ver em cartões"}</button></div>
         ${vista === "lista" ? html`<div class="ezl">${D.eventos.map(ev => { const d = new Date(ev.inicio), t = contar([ev]), ab = estaAberto(ev.id), passou = d.getTime() + 5 * 36e5 < Date.now();
@@ -2874,25 +2882,32 @@ function EscolherPessoa({ D, ev, f, troca, nomeCel, vezes, bloqueado, podeFazer,
       <input value=${livre} onInput=${e => setLivre(e.target.value)} placeholder="Ou digite: banda, convidado…" /><button class="btn sm">Usar</button></form>
   </${Sheet}>`;
 }
+// mesma regra do banco (lidera_voluntario): faz função da equipe, é membro dela ou ainda não está em nenhuma
+const cuidaVol = (a, D, v) => { if (a.isAdmin) return true; if (!a.cuidaEscala) return false;
+  const fs = D.vf.filter(x => x.voluntario_id === v.id), mb = v.profile_id ? a.membros.filter(m => m.profile_id === v.profile_id) : [];
+  return fs.some(x => { const f = D.funcoes.find(k => k.id === x.funcao_id); return f && a.lidera(f.ministerio_id); }) || mb.some(m => a.lidera(m.ministerio_id)) || !fs.length && !mb.length; };
 function EscalaPessoas({ D, recarregar, abrir, vezes }) {
   const a = useApp();
   const [busca, setBusca] = useState(""); const [novo, setNovo] = useState("");
   async function add(e) { e.preventDefault(); if (!novo.trim()) return; if (await a.run(sb.from("voluntarios").insert({ nome: novo.trim().toUpperCase() }), "Pessoa adicionada")) { setNovo(""); recarregar(); } }
-  const lista = D.vols.filter(v => v.nome.toLowerCase().includes(busca.toLowerCase()));
-  const semFone = D.vols.filter(v => v.ativo && !v.telefone).length;
+  const meus = D.vols.filter(v => cuidaVol(a, D, v)); const [soMeus, setSoMeus] = useState(!a.isAdmin && a.cuidaEscala);
+  const base = soMeus ? meus : D.vols;
+  const lista = base.filter(v => v.nome.toLowerCase().includes(busca.toLowerCase()));
+  const semFone = meus.filter(v => v.ativo && !v.telefone).length;
   return html`
     <input type="search" placeholder="Buscar voluntário" aria-label="Buscar voluntário" value=${busca} onInput=${e => setBusca(e.target.value)} />
-    ${a.isLider && semFone > 0 && html`<div class="mut" style="margin:8px 2px 0">${semFone} de ${D.vols.filter(v => v.ativo).length} ainda sem WhatsApp. Toque na pessoa para completar.</div>`}
+    ${!a.isAdmin && a.cuidaEscala && html`<div class="ezch" style="margin-top:10px"><button type="button" class=${soMeus ? "on" : ""} onClick=${() => setSoMeus(true)}>Minha equipe</button><button type="button" class=${soMeus ? "" : "on"} onClick=${() => setSoMeus(false)}>Todos</button></div>`}
+    ${a.cuidaEscala && semFone > 0 && html`<div class="mut" style="margin:8px 2px 0">${semFone} de ${meus.filter(v => v.ativo).length} ainda sem WhatsApp. Toque na pessoa para completar.</div>`}
     <div class="ezls">${lista.map(v => { const fs = D.vf.filter(x => x.voluntario_id === v.id).map(x => bonito(D.funcoes.find(f => f.id === x.funcao_id)?.nome)).filter(Boolean); const bl = D.bloq.filter(b => b.voluntario_id === v.id).length;
       return html`<button type="button" class=${"ezv1" + (v.ativo ? "" : " inat")} key=${v.id} onClick=${() => abrir(v)}><${Avatar} n=${v.nome} />
         <span class="g"><b>${bonito(v.nome)}</b><small class="mut">${fs.length ? fs.slice(0, 3).join(", ") + (fs.length > 3 ? " e mais " + (fs.length - 3) : "") : "Sem função, toque para escolher"}</small>${bl > 0 && html`<small class="ezal">${bl + " dia" + (bl > 1 ? "s" : "") + " bloqueado" + (bl > 1 ? "s" : "")}</small>`}</span>
-        <small class="mut" style="text-align:right">${vezes(v.id)}× no mês${!v.telefone && a.isLider ? html`<br />sem WhatsApp` : ""}</small></button>`; })}</div>
+        <small class="mut" style="text-align:right">${vezes(v.id)}× no mês${!v.telefone && cuidaVol(a, D, v) ? html`<br />sem WhatsApp` : ""}</small></button>`; })}</div>
     ${lista.length === 0 && html`<div class="empty">Ninguém encontrado.</div>`}
-    ${a.isLider && html`<form class="row" style="gap:6px;margin:14px 0" onSubmit=${add}><input value=${novo} onInput=${e => setNovo(e.target.value)} placeholder="Nome do novo voluntário" /><button class="btn">Adicionar</button></form>`}
+    ${a.cuidaEscala && html`<form class="row" style="gap:6px;margin:14px 0" onSubmit=${add}><input value=${novo} onInput=${e => setNovo(e.target.value)} placeholder="Nome do novo voluntário" /><button class="btn">Adicionar</button></form>`}
   `;
 }
 function VoluntarioSheet({ v, D, mes, onClose, onMudou }) {
-  const a = useApp();
+  const a = useApp(); const pode = cuidaVol(a, D, v);
   const [f, setF] = useState({ nome: v.nome, telefone: v.telefone || "", profile_id: v.profile_id || "", ativo: v.ativo });
   const [tk, setTk] = useState(null);
   const minhas = new Set(D.vf.filter(x => x.voluntario_id === v.id).map(x => x.funcao_id));
@@ -2906,7 +2921,7 @@ function VoluntarioSheet({ v, D, mes, onClose, onMudou }) {
   const fone = (f.telefone || "").replace(/\D/g, "");
   const msg = tk && `Olá, ${v.nome.split(" ")[0]}! Este é o seu link da escala da igreja. Por ele você vê quando está escalado, confirma, pede troca e bloqueia os dias em que não pode:\n${linkVol(tk)}`;
   return html`<${Sheet} title=${v.nome} onClose=${onClose}>
-    ${a.isLider && html`<div class="card"><h3>Link pessoal</h3>
+    ${pode && html`<div class="card"><h3>Link pessoal</h3>
       <div class="mut" style="margin-bottom:8px">Sem precisar de conta, a pessoa vê as escalas dela, confirma, pede troca e bloqueia os dias em que não pode.</div>
       ${tk ? html`<input readonly value=${linkVol(tk)} onFocus=${e => e.target.select()} style="font-size:12px" />
         <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">
@@ -2914,16 +2929,16 @@ function VoluntarioSheet({ v, D, mes, onClose, onMudou }) {
           <a class="btn sm ok" style="text-decoration:none" target="_blank" rel="noopener" href=${"https://wa.me/" + (fone ? (fone.length <= 11 ? "55" + fone : fone) : "") + "?text=" + encodeURIComponent(msg)}>Mandar no WhatsApp</a>
           <button class="lnk" onClick=${novoLink}>gerar link novo</button></div>` : html`<div class="mut">Carregando…</div>`}
     </div>`}
-    <div class="card"><h3>O que faz</h3><div class="chips">${D.funcoes.map(fn => html`<button key=${fn.id} type="button" class=${minhas.has(fn.id) ? "on" : ""} disabled=${!a.isLider} onClick=${() => toggleF(fn.id)}>${fn.nome}</button>`)}</div></div>
-    <div class="card"><h3>Dias bloqueados em ${MESES[mes.getMonth()]}</h3><div class="mut" style="margin-bottom:6px">Toque no dia para bloquear ou liberar.</div>
-      <${MiniCal} mes=${mes} marcado=${d => blq.has(ymd(d))} onDia=${a.isLider ? dia : null} /></div>
-    ${a.isLider && html`<form class="card" onSubmit=${salvar}><h3>Dados</h3>
+    <div class="card"><h3>O que faz</h3><div class="chips">${D.funcoes.filter(fn => a.lidera(fn.ministerio_id) || minhas.has(fn.id)).map(fn => html`<button key=${fn.id} type="button" class=${minhas.has(fn.id) ? "on" : ""} disabled=${!a.lidera(fn.ministerio_id)} onClick=${() => toggleF(fn.id)}>${fn.nome}</button>`)}</div></div>
+    <div class="card"><h3>Dias bloqueados em ${MESES[mes.getMonth()]}</h3><div class="mut" style="margin-bottom:6px">${pode ? "Toque no dia para bloquear ou liberar." : "Só o líder da equipe pode mudar."}</div>
+      <${MiniCal} mes=${mes} marcado=${d => blq.has(ymd(d))} onDia=${pode ? dia : null} /></div>
+    ${pode && html`<form class="card" onSubmit=${salvar}><h3>Dados</h3>
       <label>Nome</label><input required value=${f.nome} onInput=${e => setF({ ...f, nome: e.target.value })} />
       <label>WhatsApp</label><input value=${f.telefone} inputmode="tel" onInput=${e => setF({ ...f, telefone: e.target.value })} placeholder="(99) 99999-9999" />
       <label>Conta no app (opcional)</label><select value=${f.profile_id} onChange=${e => setF({ ...f, profile_id: e.target.value })}><option value="">—</option>${a.profiles.filter(p => p.papel !== "dispositivo").map(p => html`<option value=${p.id}>${p.nome}</option>`)}</select>
       <label class="row" style="gap:8px;align-items:center"><input type="checkbox" style="width:auto" checked=${f.ativo} onChange=${e => setF({ ...f, ativo: e.target.checked })} /> Ativo (entra no preenchimento automático)</label>
       <button class="btn" style="width:100%;margin-top:12px">Salvar</button>
-      <button type="button" class="lnk del" style="display:block;margin:10px auto 0" onClick=${excluir}>Excluir pessoa</button></form>`}
+      ${a.isAdmin && html`<button type="button" class="lnk del" style="display:block;margin:10px auto 0" onClick=${excluir}>Excluir pessoa</button>`}</form>`}
   </${Sheet}>`;
 }
 function MiniCal({ mes, marcado, escalado, onDia, minData }) {
@@ -2938,24 +2953,24 @@ function EscalaFuncoes({ D, recarregar }) {
   const [novo, setNovo] = useState("");
   const up = async (f, d) => { if (await a.run(sb.from("funcoes_escala").update(d).eq("id", f.id))) recarregar(); };
   async function add(e) { e.preventDefault(); if (!novo.trim()) return; const ordem = Math.max(0, ...D.funcoes.map(f => f.ordem)) + 1;
-    if (await a.run(sb.from("funcoes_escala").insert({ nome: novo.trim().toUpperCase(), ordem }), "Função criada")) { setNovo(""); recarregar(); } }
+    if (await a.run(sb.from("funcoes_escala").insert({ nome: novo.trim().toUpperCase(), ordem, ministerio_id: a.isAdmin ? null : a.minhasEquipes[0].id }), "Função criada")) { setNovo(""); recarregar(); } }
   async function mover(f, k) { const l = [...D.funcoes]; const i = l.findIndex(x => x.id === f.id), j = i + k; if (j < 0 || j >= l.length) return;
     [l[i], l[j]] = [l[j], l[i]]; await Promise.all(l.map((x, n) => sb.from("funcoes_escala").update({ ordem: n + 1 }).eq("id", x.id))); recarregar(); }
   const togDia = (f, d) => { const s = new Set(f.dias || []); s.has(d) ? s.delete(d) : s.add(d); up(f, { dias: s.size ? [...s].sort() : null }); };
   return html`
     <div class="dica" style="margin:6px 0 10px">As funções aparecem em cada culto da escala e viram os nomes da equipe no PDF. Marque os dias em que cada uma entra (nenhum marcado = todos os cultos).</div>
     ${D.funcoes.map(f => html`<div class=${"card" + (f.ativo ? "" : " inat")} key=${f.id} style="padding:10px 12px">
-      <div class="row between"><div class="g"><b>${bonito(f.nome)}</b><div class="mut" style="font-size:12.5px">${[f.dias && f.dias.length ? f.dias.map(d => DSEM[d]).join(", ") : "Todos os cultos", f.qtd + (f.qtd > 1 ? " pessoas" : " pessoa"), (a.ministerios.find(m => m.id === f.ministerio_id) || {}).nome, f.mensal && "a mesma no mês", !f.ativo && "desativada"].filter(Boolean).join(" · ")}</div></div><span class="row" style="gap:2px">${a.isLider && html`<button class="lnk" style="padding:0 6px" onClick=${() => setAbre(abre === f.id ? null : f.id)}>${abre === f.id ? "Fechar" : "Editar"}</button>`}
-        ${a.isLider && html`<button class="ib" onClick=${() => mover(f, -1)}>↑</button><button class="ib" onClick=${() => mover(f, 1)}>↓</button>`}</span></div>
+      <div class="row between"><div class="g"><b>${bonito(f.nome)}</b><div class="mut" style="font-size:12.5px">${[f.dias && f.dias.length ? f.dias.map(d => DSEM[d]).join(", ") : "Todos os cultos", f.qtd + (f.qtd > 1 ? " pessoas" : " pessoa"), (a.ministerios.find(m => m.id === f.ministerio_id) || {}).nome, f.mensal && "a mesma no mês", !f.ativo && "desativada"].filter(Boolean).join(" · ")}</div></div><span class="row" style="gap:2px">${a.lidera(f.ministerio_id) && html`<button class="lnk" style="padding:0 6px" onClick=${() => setAbre(abre === f.id ? null : f.id)}>${abre === f.id ? "Fechar" : "Editar"}</button>`}
+        ${a.isAdmin && html`<button class="ib" onClick=${() => mover(f, -1)}>↑</button><button class="ib" onClick=${() => mover(f, 1)}>↓</button>`}</span></div>
       ${abre === f.id && html`<div class="row" style="gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px">
-        <div class="dsem">${DSEM.map((d, i) => html`<button key=${i} type="button" disabled=${!a.isLider} class=${(f.dias || []).includes(i) ? "on" : ""} onClick=${() => togDia(f, i)}>${d[0]}</button>`)}</div>
-        <label class="row" style="gap:4px;margin:0;align-items:center">pessoas <select style="width:auto" disabled=${!a.isLider} value=${f.qtd} onChange=${e => up(f, { qtd: +e.target.value })}>${[1, 2, 3, 4].map(n => html`<option value=${n}>${n}</option>`)}</select></label>
-        <select style="width:auto" disabled=${!a.isLider} value=${f.ministerio_id || ""} onChange=${e => up(f, { ministerio_id: e.target.value || null })}><option value="">sem equipe</option>${a.ministerios.map(m => html`<option value=${m.id}>${m.nome}</option>`)}</select>
-        <label class="row" style="gap:4px;margin:0;align-items:center" title="A mesma pessoa no mês inteiro"><input type="checkbox" style="width:auto" disabled=${!a.isLider} checked=${f.mensal} onChange=${e => up(f, { mensal: e.target.checked })} /> do mês</label>
-        <label class="row" style="gap:4px;margin:0;align-items:center"><input type="checkbox" style="width:auto" disabled=${!a.isLider} checked=${f.ativo} onChange=${e => up(f, { ativo: e.target.checked })} /> ativa</label>
-        ${a.isLider && html`<button class="lnk del" onClick=${() => confirm(`Excluir a função ${f.nome}? Sai também da escala.`) && up && a.run(sb.from("funcoes_escala").delete().eq("id", f.id)).then(recarregar)}>excluir</button>`}
+        <div class="dsem">${DSEM.map((d, i) => html`<button key=${i} type="button" disabled=${!a.lidera(f.ministerio_id)} class=${(f.dias || []).includes(i) ? "on" : ""} onClick=${() => togDia(f, i)}>${d[0]}</button>`)}</div>
+        <label class="row" style="gap:4px;margin:0;align-items:center">pessoas <select style="width:auto" disabled=${!a.lidera(f.ministerio_id)} value=${f.qtd} onChange=${e => up(f, { qtd: +e.target.value })}>${[1, 2, 3, 4].map(n => html`<option value=${n}>${n}</option>`)}</select></label>
+        <select style="width:auto" disabled=${!a.lidera(f.ministerio_id)} value=${f.ministerio_id || ""} onChange=${e => up(f, { ministerio_id: e.target.value || null })}>${a.isAdmin && html`<option value="">sem equipe (só admin)</option>`}${a.minhasEquipes.map(m => html`<option value=${m.id}>${m.nome}</option>`)}</select>
+        <label class="row" style="gap:4px;margin:0;align-items:center" title="A mesma pessoa no mês inteiro"><input type="checkbox" style="width:auto" disabled=${!a.lidera(f.ministerio_id)} checked=${f.mensal} onChange=${e => up(f, { mensal: e.target.checked })} /> do mês</label>
+        <label class="row" style="gap:4px;margin:0;align-items:center"><input type="checkbox" style="width:auto" disabled=${!a.lidera(f.ministerio_id)} checked=${f.ativo} onChange=${e => up(f, { ativo: e.target.checked })} /> ativa</label>
+        ${a.lidera(f.ministerio_id) && html`<button class="lnk del" onClick=${() => confirm(`Excluir a função ${f.nome}? Sai também da escala.`) && up && a.run(sb.from("funcoes_escala").delete().eq("id", f.id)).then(recarregar)}>excluir</button>`}
       </div>`}</div>`)}
-    ${a.isLider && html`<form class="row" style="gap:6px;margin-top:8px" onSubmit=${add}><input value=${novo} onInput=${e => setNovo(e.target.value)} placeholder="Nova função (ex.: RECEPÇÃO)" /><button class="btn sm">Criar</button></form>`}
+    ${a.cuidaEscala && html`<form class="row" style="gap:6px;margin-top:8px" onSubmit=${add}><input value=${novo} onInput=${e => setNovo(e.target.value)} placeholder="Nova função (ex.: RECEPÇÃO)" /><button class="btn sm">Criar</button></form>`}
   `;
 }
 
@@ -3011,7 +3026,7 @@ function LinksCadastro() {
   const copiar = async m => { try { await navigator.clipboard.writeText(textoCadastro(m)); a.notify("Texto copiado — cole no grupo"); } catch (e) { prompt("Copie:", textoCadastro(m)); } };
   return html`<div class="card"><h3>Links de cadastro por equipe</h3>
     <div class="mut" style="margin-bottom:8px">Mande no grupo de cada departamento. A pessoa cria a conta no site e já entra como membro da equipe.</div>
-    ${a.ministerios.filter(m => m.token_cadastro).map(m => html`<div class="row between" key=${m.id} style="padding:7px 0;border-top:1px solid var(--borda);gap:8px;flex-wrap:wrap">
+    ${a.minhasEquipes.filter(m => m.token_cadastro).map(m => html`<div class="row between" key=${m.id} style="padding:7px 0;border-top:1px solid var(--borda);gap:8px;flex-wrap:wrap">
       <b>${m.nome}</b><span class="row" style="gap:6px">
         <button class="btn sm sec" onClick=${() => copiar(m)}>Copiar texto</button>
         <a class="btn sm ok" style="text-decoration:none" target="_blank" rel="noopener" href=${"https://wa.me/?text=" + encodeURIComponent(textoCadastro(m))}>WhatsApp</a></span></div>`)}
@@ -3054,7 +3069,7 @@ function Equipes() {
     <div class="ezabas"><button class=${aba === "escala" ? "on" : ""} onClick=${() => setAba("escala")}>Escala</button><button class=${aba === "voluntarios" ? "on" : ""} onClick=${() => setAba("voluntarios")}>Voluntários</button><button class=${conf ? "on" : ""} onClick=${() => setAba("funcoes")}>Configurar</button></div>
     ${conf && html`<div class="ezch" style="margin-bottom:12px"><button class=${aba === "funcoes" ? "on" : ""} onClick=${() => setAba("funcoes")}>Funções</button><button class=${aba === "equipes" ? "on" : ""} onClick=${() => setAba("equipes")}>Equipes e links</button><button class=${aba === "pessoas" ? "on" : ""} onClick=${() => setAba("pessoas")}>Contas do app (${a.profiles.length})</button></div>`}
     ${["escala", "voluntarios", "funcoes"].includes(aba) ? html`<${EscalaMes} aba=${aba} />` : aba === "equipes" ? html`
-      ${a.isLider && html`<${LinksCadastro} />`}
+      ${a.cuidaEscala && html`<${LinksCadastro} />`}
       ${a.isAdmin && html`<button class="btn" style="margin-bottom:10px" onClick=${() => setEditMin({})}>+ Nova equipe</button>`}
       ${a.ministerios.map(m => html`<${MinisterioCard} key=${m.id} m=${m} onEdit=${() => setEditMin(m)} />`)}
     ` : html`
@@ -3065,7 +3080,7 @@ function Equipes() {
           ${a.isAdmin && p.id !== a.uid ? html`<select style="width:auto" value=${p.papel} onChange=${e => a.run(sb.from("profiles").update({ papel: e.target.value }).eq("id", p.id), "Papel alterado")}>
             ${Object.entries(PAPEIS).filter(([k]) => k !== "dispositivo").map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select>` : html`<${Chip} k=${p.papel} map=${PAPEIS} />`}
         </div></div>`)}
-      ${a.isAdmin && html`<p class="mut">Líderes podem criar eventos, montar programas e cuidar do patrimônio. O líder de cada equipe monta a escala dela.</p>`}
+      ${a.isAdmin && html`<p class="mut">Líderes podem criar eventos, montar programas e cuidar do patrimônio. Na escala, o líder escolhido em cada equipe cuida só da equipe dele, e o admin cuida de todas.</p>`}
     `}
     ${editMin && html`<${MinisterioForm} m=${editMin} onClose=${() => setEditMin(null)} />`}
   `;

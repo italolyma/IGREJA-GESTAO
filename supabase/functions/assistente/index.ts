@@ -190,6 +190,7 @@ async function executar(c: Ctx, nome: string, a: any): Promise<unknown> {
     case "escalar": {
       const D = await dadosEscalaEv(c, a.evento_id);
       const f = D.funcoes.find((x: any) => semAcento(x.nome) === semAcento(a.funcao)); if (!f) throw new Error(`Função ${a.funcao} não existe. Funções: ${D.funcoes.map((x: any) => x.nome).join(", ")}`);
+      await exigeFuncao(c, f);
       const v = D.vols.find((x: any) => semAcento(x.nome) === semAcento(a.nome));
       await chk(sb.from("escala_celulas").insert({ evento_id: a.evento_id, funcao_id: f.id, voluntario_id: v?.id || null, nome: v?.nome || String(a.nome).toUpperCase() }));
       c.acoes.push(`Escalou ${a.nome} em ${f.nome}`); return { ok: true, cadastrado: !!v };
@@ -197,6 +198,7 @@ async function executar(c: Ctx, nome: string, a: any): Promise<unknown> {
     case "tirar_da_escala": {
       const D = await dadosEscalaEv(c, a.evento_id);
       const f = D.funcoes.find((x: any) => semAcento(x.nome) === semAcento(a.funcao)); if (!f) throw new Error("Função não encontrada");
+      await exigeFuncao(c, f);
       const cs = await chk(sb.from("escala_celulas").select("id,nome").eq("evento_id", a.evento_id).eq("funcao_id", f.id));
       const ids = cs.filter((x: any) => !a.nome || semAcento(x.nome) === semAcento(a.nome)).map((x: any) => x.id);
       if (ids.length) await chk(sb.from("escala_celulas").delete().in("id", ids));
@@ -223,6 +225,8 @@ async function executar(c: Ctx, nome: string, a: any): Promise<unknown> {
   }
   throw new Error("Ferramenta desconhecida: " + nome);
 }
+// cada líder mexe só na escala da própria equipe (o banco também trava)
+async function exigeFuncao(c: Ctx, f: any) { if (!(await chk(c.sb.rpc("lidera_funcao", { p_funcao: f.id })))) throw new Error(`${f.nome} é de outra equipe. Só o líder dela ou o administrador pode mexer nessa escala.`); }
 async function dadosEscalaEv(c: Ctx, evento_id: string) {
   const [funcoes, vols] = await Promise.all([chk(c.sb.from("funcoes_escala").select("*").order("ordem")), chk(c.sb.from("voluntarios").select("id,nome,ativo"))]);
   return { funcoes, vols, evento_id };
@@ -249,6 +253,9 @@ async function dadosEscala(c: Ctx, mes: string, resumo = false) {
 }
 async function preencher(c: Ctx, mes: string) {
   const D: any = await dadosEscala(c, mes);
+  const posso = await Promise.all(D.funcoes.map((f: any) => chk(c.sb.rpc("lidera_funcao", { p_funcao: f.id }))));
+  D.funcoes = D.funcoes.filter((_: any, k: number) => posso[k]);
+  if (!D.funcoes.length) throw new Error("Você não lidera nenhuma equipe da escala.");
   const dia = (e: any) => new Date(new Date(e.inicio).getTime() - 3 * 3600e3).toISOString().slice(0, 10);
   const vale = (f: any, e: any) => !f.dias?.length || f.dias.includes(new Date(new Date(e.inicio).getTime() - 3 * 3600e3).getUTCDay());
   const pode = (v: string, f: string) => D.vf.some((x: any) => x.voluntario_id === v && x.funcao_id === f);
