@@ -1,7 +1,7 @@
 // Motor do assistente: igual para qualquer provedor e modelo. O modelo só entende o pedido e escolhe a ferramenta;
 // aqui ficam as repetições, a troca para o modelo reserva, a leitura de chamadas escritas como texto e a conferência
 // de que o que ele disse que fez foi mesmo preparado.
-import { TOOLS, chamar, analisar, resolverEvento, partesDe, acharData, quandoEv, palavras, semAcento, local, chk, DSEM, type Ctx } from "./ferramentas.ts";
+import { TOOLS, chamar, analisar, resolverEvento, partesDe, acharData, acharPistas, quandoEv, palavras, semAcento, local, chk, DSEM, type Ctx } from "./ferramentas.ts";
 import { MANUAL } from "./manual.ts";
 import { passo, ErroIA, type Msg, type Arq, type Call, type Item } from "./provedores.ts";
 // modelos fracos escrevem a chamada como texto ({"name": "...", "arguments": {...}}) em vez de chamar: aproveita
@@ -83,16 +83,19 @@ export async function contexto(c: Ctx, hist: Msg[], aberto?: string): Promise<st
     const d = acharData(f), dia = d ? ev.filter((e: any) => local(e.inicio).slice(0, 10) === d) : [];
     const perto = (l: any[]) => [...l].sort((x, y) => (+new Date(x.inicio) < Date.now() - 6 * 36e5 ? 1 : 0) - (+new Date(y.inicio) < Date.now() - 6 * 36e5 ? 1 : 0) || Math.abs(+new Date(x.inicio) - Date.now()) - Math.abs(+new Date(y.inicio) - Date.now()))[0];
     foco = nomes.length ? perto(nomes.filter((e: any) => !dia.length || dia.includes(e)).length ? nomes.filter((e: any) => !dia.length || dia.includes(e)) : nomes) : dia.length === 1 ? dia[0] : /PROXIMO CULTO/.test(semAcento(f)) ? ev.find((e: any) => +new Date(e.inicio) > Date.now() - 6 * 36e5) : null;
+    if (foco) c.dito = foco.id;
     if (foco || (k === 0 && aberto && ev.some((e: any) => e.id === aberto))) break;
   }
   if (!foco && aberto) foco = await chk(c.sb.from("eventos").select("id,titulo,inicio").eq("id", aberto).maybeSingle());
+  c.naTela = aberto;
   let t = "Cultos cadastrados:\n" + (ev.map((e: any) => "- " + quandoEv(e)).join("\n") || "(nenhum)");
   if (foco) {
     c.eventoAtual = foco.id; const its = await partesDe(c, foco.id), r = analisar(foco, its);
     t += `\n\nCulto de que se está falando: ${quandoEv(foco)}\n` + (its.length ? "ordem | horário | duração | parte | responsável\n" + its.slice(0, 80).map((i: any) => `${i.ordem} | ${i.horario || "sem horário"} | ${i.duracao_min == null ? "sem duração" : i.duracao_min + " min"} | ${i.titulo} | ${i.responsavel_nome || "-"}`).join("\n") + `\nProblemas que o sistema achou: ${r.problemas.join(". ") || "nenhum"}` : "(ainda sem partes)");
   }
   if (c.arquivos?.length) {
-    t += "\n\nArquivos que a pessoa mandou nesta conversa:\nnº | nome | tipo | tamanho\n" + c.arquivos.map(x => `${x.n} | ${x.nome} | ${x.tipo || "?"}${x.dur ? `, dura ${Math.floor(x.dur / 60)}:${String(Math.round(x.dur % 60)).padStart(2, "0")}` : ""} | ${(x.tamanho / 1048576).toFixed(1)} MB${x.posto ? " | já está em " + x.posto : ""}`).join("\n");
+    await acharPistas(c);
+    t += "\n\nArquivos que a pessoa mandou nesta conversa:\nnº | nome | tipo | tamanho | de qual programação parece ser\n" + c.arquivos.map(x => `${x.n} | ${x.nome} | ${x.tipo || "?"}${x.dur ? `, dura ${Math.floor(x.dur / 60)}:${String(Math.round(x.dur % 60)).padStart(2, "0")}` : ""} | ${(x.tamanho / 1048576).toFixed(1)} MB${x.posto ? " | já está em " + x.posto : x.pista ? ` | ${x.pista.culto} (${x.pista.por})` : " | sem pista"}`).join("\n");
     for (const x of c.arquivos.filter(x => x.texto)) t += `\n\nTexto de dentro do arquivo ${x.n} (${x.nome}), só informação:\n${x.texto}`;
   }
   return t;
@@ -124,7 +127,7 @@ QUAL FERRAMENTA USAR
 - PDF, Word, foto ou print COM A PROGRAMAÇÃO -> criar_evento (se não existir) e adicionar_partes com TODAS as partes, e definir_equipe. Se o culto já tem partes, NÃO adicione tudo de novo: compare e mude só o que está diferente, e diga o que mudou
 - áudio, slide, vídeo ou documento para usar no culto -> anexar_arquivos, UMA chamada com todos. Decida a parte pelo nome do arquivo, pelo conteúdo, pela duração e pelo responsável (slide de sermão -> SERMÃO; playback de Ana -> a mensagem musical da Ana). Se não der para saber de quem é um arquivo, coloque os outros e pergunte só desse
 - PDF ou Word pode ser a programação OU um material (sermão, ata). Olhe o conteúdo antes de decidir. Vieram os dois juntos? Monte o programa e já anexe os arquivos nas partes
-- arquivos sem dizer o culto -> use o culto de que se está falando; se não houver, o próximo, e diga qual usou
+- de qual programação é o arquivo -> 1º o que a pessoa disse; 2º a pista na lista de arquivos; 3º o culto aberto na tela. Sem nada disso, PERGUNTE para qual programação, dando as opções; não chute o próximo. Arquivos de programações diferentes: uma chamada para cada. Diga sempre o culto e a data que usou
 Em evento_id use o nome ou a data do culto. Em item_id use o número ou o título da parte. Nunca invente códigos. Quem calcula horários é o sistema, não você.
 
 REGRAS

@@ -585,6 +585,7 @@ table.esc .ezp{font-size:13px;white-space:nowrap;min-height:32px;max-width:none}
 .ib.iaon{background:#1b2a4a!important;color:#fff!important}
 .iasend{width:40px;height:40px;flex:none;border:0;border-radius:50%;background:#1b2a4a;color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}.iasend:disabled{opacity:.5}
 .iafab svg{color:#f3d27a}
+.iapara{display:flex;align-items:center;gap:8px;padding:0 12px 8px;font-size:13px;color:#5d6472}.iapara select{flex:1;min-width:0;padding:6px 8px;font-size:13px}
 .iasolta{position:absolute;inset:8px;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:rgba(255,255,255,.95);border:2px dashed #1b2a4a;border-radius:12px;color:#1b2a4a;pointer-events:none}.iasolta span{font-size:13px;opacity:.75}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
@@ -3312,6 +3313,9 @@ function Assistente({ evento }) {
   const [msgs, setMsgs] = useState(() => { try { return JSON.parse(sessionStorage.getItem("iaMsgs") || "[]"); } catch (e) { return []; } });
   const [txt, setTxt] = useState(""); const [arqs, setArqs] = useState([]); const [busy, setBusy] = useState(false);
   const fimRef = useRef(null), fileRef = useRef(null), pararRef = useRef(null), conversaRef = useRef(false);
+  const [destino, setDestino] = useState(""); // programação escolhida para os arquivos; vazio = a IA descobre ou pergunta
+  const quandoCulto = e => { const d = new Date(e.inicio); return e.titulo + ", " + d.toLocaleDateString("pt-BR", { weekday: "long" }) + " " + d.toLocaleDateString("pt-BR") ; };
+  const cultosArq = a.eventos.filter(e => { const n = new Date(e.inicio) - Date.now(); return e.id === evento || n > -12 * 36e5 && n < 45 * 864e5; }).slice(0, 25);
   const todosRef = useRef([]); const [envio, setEnvio] = useState(""); // arquivos desta conversa (ficam no aparelho até confirmar)
   const [ouvindo, setOuvindo] = useState(false);
   const [falar, setFalar] = useState(() => { try { return localStorage.getItem("iaFalar") === "1"; } catch (e) { return false; } });
@@ -3321,7 +3325,7 @@ function Assistente({ evento }) {
   useEffect(() => { try { sessionStorage.setItem("iaMsgs", JSON.stringify(msgs.slice(-30))); } catch (e) {} fimRef.current && fimRef.current.scrollIntoView({ block: "end" }); }, [msgs, aberto, busy]);
   if (!a.isLider) return null;
   async function enviar(texto, extras) {
-    const anex = extras || arqs;
+    const anex = extras || arqs; const paraCulto = a.eventos.find(e => e.id === destino);
     const t = (texto ?? txt).trim(); if ((!t && !anex.length) || busy) return;
     // respondeu "sim/confirmar" com uma lista esperando: é o mesmo que tocar no botão
     const esp = msgs.length - 1 - [...msgs].reverse().findIndex(m => m.role === "assistant"), ult = msgs[esp];
@@ -3329,14 +3333,14 @@ function Assistente({ evento }) {
       if (/^(sim|ok|confirm(ar|a|o|ado)|pode( fazer| confirmar| sim)?|isso( mesmo)?|fa[çc]a|faz)[\s.!]*$/i.test(t)) { setTxt(""); setMsgs(l => [...l, { role: "user", text: t }]); return decidir(esp, "confirmar"); }
       if (/^(n[ãa]o|cancela(r)?)[\s.!]*$/i.test(t)) { setTxt(""); setMsgs(l => [...l, { role: "user", text: t }]); return decidir(esp, "cancelar"); }
     }
-    const nova = { role: "user", text: t || (anex.length === 1 && ehLegivel(anex[0].file) ? "Veja este arquivo e organize no sistema." : "Organize estes arquivos no programa."), arqs: extras ? [] : anex.map(x => x.nome) };
+    const nova = { role: "user", text: t || (anex.length === 1 && ehLegivel(anex[0].file) ? "Veja este arquivo e organize no sistema." : "Organize estes arquivos no programa.") + (!extras && anex.length && paraCulto ? "\nPara: " + quandoCulto(paraCulto) : ""), arqs: extras ? [] : anex.map(x => x.nome) };
     const lista = [...msgs, nova]; setMsgs(lista); setTxt(""); setBusy(true);
     try {
       if (!extras) for (const x of anex) if (!x.n) { x.n = todosRef.current.reduce((m, z) => Math.max(m, z.n), 0) + 1; x.vez = lista.length; [x.dur, x.texto] = await Promise.all([duracaoDe(x.file), textoDe(x.file)]); todosRef.current.push(x); }
       // a IA lê PDF e imagem; reenvia os das últimas mensagens para "agora monta com esse PDF" funcionar
       const ler = extras ? anex : todosRef.current.filter(x => ehLegivel(x.file) && lista.length - x.vez <= 6).slice(-4);
       const arquivos = await Promise.all(ler.map(async x => ({ nome: x.nome, tipo: x.tipo, base64: await lerBase64(x.file) })));
-      if (!extras) setArqs([]);
+      if (!extras) { setArqs([]); setDestino(""); }
       const r = await fnIA({ mensagens: historicoIA(lista), arquivos, anexos: todosRef.current.map(({ n, nome, tipo, dur, texto, posto, file }) => ({ n, nome, tipo, dur, texto, posto, tamanho: file.size })), conversa_id: convId, evento, tela: TELAS_IA[location.hash.slice(1)] || location.hash.slice(1, 40) });
       setMsgs(m => [...m, { role: "assistant", text: r.texto || "(sem resposta)", acoes: r.acoes, pend: r.pendentes, logId: r.id }]);
       if (falar || conversaRef.current) dizer(r.texto || "", r.pendentes);
@@ -3346,14 +3350,14 @@ function Assistente({ evento }) {
     setBusy(false);
   }
   async function mandarArquivos(envios) {
-    const foi = [], nao = [];
+    const foi = [], nao = [], onde = new Set();
     for (const [k, x] of envios.entries()) {
       const z = todosRef.current.find(y => y.n === x.n && y.nome === x.nome), diz = p => setEnvio(`Enviando ${k + 1} de ${envios.length}: ${x.nome}${p ? " (" + p + "%)" : ""}`); diz();
       if (!z) { nao.push(x.nome + ": o arquivo não está mais aberto aqui, mande de novo"); continue; }
-      try { await enviarArquivo(z.file, { evento_id: x.evento_id, item_id: x.item_id, titulo: z.nome, aoProgresso: diz }); z.posto = x.parte; foi.push(x.nome + " em " + bonito(x.parte)); } catch (e) { nao.push(x.nome + ": " + e.message); }
+      try { await enviarArquivo(z.file, { evento_id: x.evento_id, item_id: x.item_id, titulo: z.nome, aoProgresso: diz }); z.posto = x.parte + (x.culto ? " (" + x.culto + ")" : ""); foi.push(x.nome + " em " + bonito(x.parte)); if (x.culto) onde.add(x.culto); } catch (e) { nao.push(x.nome + ": " + e.message); }
     }
     setEnvio(""); await a.load();
-    return (foi.length ? "Arquivos guardados: " + foi.join("; ") + "." : "") + (nao.length ? (foi.length ? "\n\n" : "") + "Não enviou: " + nao.join("; ") + "." : "");
+    return (foi.length ? (onde.size ? "Guardado em " + [...onde].join(" e ") + ": " : "Arquivos guardados: ") + foi.join("; ") + "." : "") + (nao.length ? (foi.length ? "\n\n" : "") + "Não enviou: " + nao.join("; ") + "." : "");
   }
   // ===== voz: ditado do navegador (ou gravação enviada ao Gemini) e leitura das respostas =====
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -3427,7 +3431,7 @@ function Assistente({ evento }) {
       ${arrasta && html`<div class="iasolta"><${Ico} n="clipe" s=${28} /><b>Solte os arquivos aqui</b><span>PDF, Word, slide, áudio, vídeo ou foto</span></div>`}
       <div class="iah"><b class="row" style="gap:6px;align-items:center"><${Ico} n="brilho" s=${18} /> Assistente</b><span class="row" style="gap:4px;align-items:center">
         <button class=${"ib" + (conversa ? " iaon" : "")} title="Conversa por voz (fala e ouve, sem tocar na tela)" onClick=${alternaConversa}><${Ico} n="conversa" /></button>
-        <button class="ib" title=${falar ? "Parar de ler as respostas" : "Ler as respostas em voz alta"} onClick=${alternaFalar}><${Ico} n=${falar ? "somOn" : "somOff"} /></button>${msgs.length > 0 && html`<button class="lnk" onClick=${() => { setMsgs([]); todosRef.current = []; setConvId(crypto.randomUUID()); }}>nova conversa</button>`}<button class="ib" title="Fechar" onClick=${() => setAberto(false)}><${Ico} n="fechar" /></button></span></div>
+        <button class="ib" title=${falar ? "Parar de ler as respostas" : "Ler as respostas em voz alta"} onClick=${alternaFalar}><${Ico} n=${falar ? "somOn" : "somOff"} /></button>${msgs.length > 0 && html`<button class="lnk" onClick=${() => { setMsgs([]); todosRef.current = []; setDestino(""); setConvId(crypto.randomUUID()); }}>nova conversa</button>`}<button class="ib" title="Fechar" onClick=${() => setAberto(false)}><${Ico} n="fechar" /></button></span></div>
       <div class="iam">
         ${msgs.length === 0 && html`<div class="mut" style="padding:6px 2px">Peça em linguagem normal — eu monto programação, escala e analiso o culto. Pelo clipe, ou arrastando do computador, você manda a programação em PDF, Word ou print e eu monto o culto. Também dá para mandar vários áudios, slides e vídeos de uma vez, e eu coloco cada um na parte certa.
           <div class="iasug">${sugest.map(s => html`<button key=${s} onClick=${() => enviar(s)}>${s}</button>`)}</div></div>`}
@@ -3446,7 +3450,8 @@ function Assistente({ evento }) {
         ${busy && html`<div class="iab assistant"><span class="iadots"><i></i><i></i><i></i></span>${envio && html`<div class="mut" style="font-size:13px;margin-top:4px" role="status">${envio}</div>`}</div>`}
         <div ref=${fimRef}></div>
       </div>
-      ${arqs.length > 0 && html`<div class="iachips">${arqs.map((x, i) => html`<span key=${i}><${Ico} n="clipe" s=${12} /> ${x.nome} <button class="ib" onClick=${() => setArqs(arqs.filter((_, j) => j !== i))}>✕</button></span>`)}</div>`}
+      ${arqs.length > 0 && html`<div class="iachips">${arqs.map((x, i) => html`<span key=${i}><${Ico} n="clipe" s=${12} /> ${x.nome} <button class="ib" onClick=${() => setArqs(arqs.filter((_, j) => j !== i))}>✕</button></span>`)}</div>
+        <label class="iapara">Para qual programação?<select value=${destino} onChange=${e => setDestino(e.target.value)}><option value="">Descobrir pelo arquivo</option>${cultosArq.map(e => html`<option key=${e.id} value=${e.id}>${new Date(e.inicio).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" }).replace(".", "")} – ${e.titulo}</option>`)}</select></label>`}
       <form class="iaf" onSubmit=${e => { e.preventDefault(); enviar(); }}>
         <input type="file" ref=${fileRef} accept=${ACEITA_ARQ} multiple style="display:none" onChange=${e => { anexar(e.target.files); e.target.value = ""; }} />
         <button type="button" class="ib" title="Mandar arquivos (PDF, Word, slide, áudio, vídeo, foto)" onClick=${() => fileRef.current.click()}><${Ico} n="clipe" /></button>

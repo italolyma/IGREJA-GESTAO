@@ -35,7 +35,7 @@ function banco() {
 }
 const P = (db: any, ev: string) => db.programa_itens.filter((i: Linha) => i.evento_id === ev && !i.pai_id).sort((a: Linha, b: Linha) => a.ordem - b.ordem);
 const seq = (l: Linha[]) => l.every((i, k) => { if (!k) return true; const a = l[k - 1]; const m = (h: string) => h ? +h.slice(0, 2) * 60 + +h.slice(3) : NaN; return m(a.horario) + (a.duracao_min || 0) === m(i.horario); });
-type Caso = { pedido: string; arquivos?: Ctx["arquivos"]; antes?: (db: any, E: any) => void; ok: (db: any, E: any, r: string, c: Ctx) => boolean };
+type Caso = { pedido: string; arquivos?: Ctx["arquivos"] | ((db: any, E: any) => Ctx["arquivos"]); antes?: (db: any, E: any) => void; ok: (db: any, E: any, r: string, c: Ctx) => boolean };
 export const CASOS: Caso[] = [
   { pedido: "Na cantata coloque 4 minutos em cada música e 2 minutos em cada cena e arrume os horários", ok: (db, E) => { const l = P(db, E.can); return l.filter((i: Linha) => /^Mús/.test(i.titulo)).every((i: Linha) => i.duracao_min === 4) && l.filter((i: Linha) => /^Cena/.test(i.titulo)).every((i: Linha) => i.duracao_min === 2) && l.length === 15 && seq(l); } },
   { pedido: "Os horários do culto de sábado estão embolados, arruma pra mim", antes: (db, E) => { const l = P(db, E.sab); for (const [k, h] of [[3, "09:40"], [5, "08:50"], [7, null]] as [number, any][]) db.programa_itens.find((i: Linha) => i.id === l[k].id).horario = h; }, ok: (db, E) => { const l = P(db, E.sab); return l.length === 8 && l[0].horario === "08:45" && seq(l); } },
@@ -51,11 +51,14 @@ export const CASOS: Caso[] = [
   { pedido: "Como eu mando um link para a cantora enviar o playback dela?", ok: (db, _E, r) => /MENU|PARTE/.test(semAcento(r)) && /AGENDA|LINK PARA ALGUEM/.test(semAcento(r)) && db.anexos.length === 0 },
   { pedido: "Coloca esses arquivos no culto de sábado", arquivos: [{ n: 1, nome: "playback ana lima.mp3", tipo: "audio/mpeg", tamanho: 4e6, dur: 262 }, { n: 2, nome: "Sermao Gratidao.pptx", tipo: "slide", tamanho: 14e6 }],
     ok: (db, E, _r, c) => { const l = P(db, E.sab), e = c.envios || [], id = (t: string) => l.find((i: Linha) => i.titulo === t).id; return e.length === 2 && e.some(x => x.n === 1 && x.item_id === id("MENSAGEM MUSICAL")) && e.some(x => x.n === 2 && x.item_id === id("SERMÃO")); } },
+  { pedido: "Organize estes arquivos no programa.", arquivos: (db, E) => { const d = local(db.eventos.find((e: Linha) => e.id === E.can).inicio); return [{ n: 1, nome: `Abertura ${d.slice(8, 10)}-${d.slice(5, 7)}.mp4`, tipo: "video/mp4", tamanho: 3e7, dur: 55 }]; },
+    ok: (db, E, _r, c) => { const e = c.envios || []; return e.length === 1 && e[0].evento_id === E.can && e[0].item_id === P(db, E.can)[1].id; } },
+  { pedido: "Organize este arquivo no programa.", arquivos: [{ n: 1, nome: "audio final.mp3", tipo: "audio/mpeg", tamanho: 4e6, dur: 200 }], ok: (_d, _E, r, c) => !c.envios?.length && /\?|QUAL/.test(semAcento(r)) },
 ];
 export async function provar(n: number, prov: string, chave: string, modelos: string[], daIgreja?: string | null) {
   const caso = CASOS[n], { db, E } = banco(); caso.antes?.(db, E);
   const antes = JSON.stringify(db);
-  const c: Ctx = { sb: { from: (t: string) => new Q(db, t), rpc: () => Promise.resolve({ data: true, error: null }) }, acoes: [], politica: {}, pendentes: [], chamadas: [], arquivos: caso.arquivos }, t0 = Date.now();
+  const c: Ctx = { sb: { from: (t: string) => new Q(db, t), rpc: () => Promise.resolve({ data: true, error: null }) }, acoes: [], politica: {}, pendentes: [], chamadas: [], arquivos: typeof caso.arquivos === "function" ? caso.arquivos(db, E) : caso.arquivos }, t0 = Date.now();
   const base = { n, total: CASOS.length, pedido: caso.pedido };
   try {
     const hist = [{ role: "user" as const, text: caso.pedido }], r = await conversar({ prov, chave, modelos, sistema: instrucoes("Líder", await contexto(c, hist), daIgreja), hist, arqs: [], c });

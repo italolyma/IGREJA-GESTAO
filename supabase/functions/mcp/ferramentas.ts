@@ -46,7 +46,7 @@ const TOOLS = [
   { name: "bloquear_dias", description: "Marca dias em que uma pessoa não pode servir.", parameters: S({ nome: str(""), datas: { type: "array", items: { type: "string" }, description: "AAAA-MM-DD" } }, ["nome", "datas"]) },
 ];
 
-type Ctx = { sb: any; acoes: string[]; adm?: any; uid?: string; politica?: Record<string, string>; pendentes?: any[]; lote?: string; chamadas?: any[]; eventoAtual?: string; arquivos?: { n: number; nome: string; tipo?: string; tamanho: number; dur?: number; texto?: string; posto?: string }[]; envios?: { n: number; nome: string; evento_id: string; item_id: string | null; parte: string }[] };
+type Ctx = { sb: any; acoes: string[]; adm?: any; uid?: string; politica?: Record<string, string>; pendentes?: any[]; lote?: string; chamadas?: any[]; eventoAtual?: string; arquivos?: { n: number; nome: string; tipo?: string; tamanho: number; dur?: number; texto?: string; posto?: string; pista?: { id: string | null; culto: string; forte: boolean; por: string } }[]; envios?: { n: number; nome: string; evento_id: string; item_id: string | null; parte: string; culto?: string }[]; dito?: string; naTela?: string };
 const LEITURA = new Set(["listar_eventos", "ver_programa", "ver_escala", "analisar_programa"]);
 const politicaDe = (c: Ctx, nome: string) => (c.politica || {})[nome === "definir_duracoes" ? "editar_partes" : nome] || (LEITURA.has(nome) ? "livre" : "confirmar");
 function resumoDe(nome: string, a: any): string {
@@ -55,7 +55,7 @@ function resumoDe(nome: string, a: any): string {
     case "criar_evento": return `Criar o evento "${a.titulo}" em ${a.data} às ${a.hora}`;
     case "editar_evento": return `Mudar o culto ${a.nome}: ${[a.titulo && "título " + a.titulo, a.data && "dia " + a.data, a.hora && "às " + a.hora].filter(Boolean).join(", ")}`;
     case "anexar_link": return `Pôr o link ${String(a.url).slice(0, 80)} em ${a.nome}`;
-    case "anexar_arquivos": return `Guardar ${n(a.itens)} arquivo(s): ${(a.itens || []).map((x: any) => `${x.nome} em ${x.parte}`).join("; ")}`;
+    case "anexar_arquivos": return `Guardar ${n(a.itens)} arquivo(s) na programação ${a.culto || "nova"}: ${(a.itens || []).map((x: any) => `${x.nome} em ${x.parte}`).join("; ")}`;
     case "adicionar_partes": return `Adicionar ${n(a.partes)} parte(s): ${(a.partes || []).map((p: any) => p.titulo).slice(0, 12).join(", ")}${n(a.partes) > 12 ? "…" : ""}`;
     case "editar_parte": { const { item_id, nome: np, ...r } = a; return `Alterar ${np || "uma parte"} (${Object.entries(r).map(([k, v]) => k + ": " + v).join("; ").slice(0, 160)})`; }
     case "editar_partes": return `Alterar ${n(a.alteracoes)} parte(s): ${(a.alteracoes || []).map((x: any) => { const { ordem, item_id, nome, ...r } = x; return `${nome || "parte " + ordem} (${Object.entries(r).map(([k, v]) => k === "duracao_min" ? v + " min" : k === "horario" ? "às " + v : k + ": " + v).join(", ")})`; }).join(", ").slice(0, 1500)}${a.recalcular_horarios ? " e refazer os horários em sequência" : ""}`;
@@ -119,6 +119,43 @@ function lerMes(v: any): string {
 const lista = (v: any): any[] => { if (typeof v === "string") { try { v = JSON.parse(v); } catch { v = v.split(/[,;\n]/).map(x => x.trim()).filter(Boolean); } } return v === undefined || v === null ? [] : Array.isArray(v) ? v : [v]; };
 const palavras = (t: string) => semAcento(t).replace(/[^A-Z0-9 ]/g, " ").split(/\s+/).filter(w => w.length > 1 && !/^(DE|DA|DO|DAS|DOS|EM|NO|NA|O|A|E|DIA|PARTE)$/.test(w));
 const quandoEv = (e: any) => `${e.titulo} em ${local(e.inicio).slice(0, 10)} (${DSEM[diaSem(local(e.inicio).slice(0, 10))]}) às ${local(e.inicio).slice(11, 16)}`;
+const cultoCurto = (e: any) => { const l = local(e.inicio); return `${e.titulo}, ${DSEM[diaSem(l.slice(0, 10))]} ${l.slice(8, 10)}/${l.slice(5, 7)} às ${l.slice(11, 16)}`; };
+// data escrita num nome de arquivo ou texto: 26-12, 26.12.2026, 2026-12-26, 26 de dezembro. certa = com ano ou mês por extenso
+function dataEscrita(t: string): { d: string; certa: boolean } | null {
+  t = semAcento(t); const y = +hojeLocal().slice(0, 4), ok = (a: number, m: number, d: number) => m >= 1 && m <= 12 && d >= 1 && d <= 31 ? `${a}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}` : null;
+  const perto = (m: number, d: number) => { const h = +new Date(hojeLocal()); return [y - 1, y, y + 1].map(a => ok(a, m, d)).filter(Boolean).sort((p, q) => Math.abs(+new Date(p!) - h) - Math.abs(+new Date(q!) - h))[0] || null; };
+  let m = t.match(/(?<!\d)(20\d\d)[-_.\/ ](\d{1,2})[-_.\/ ](\d{1,2})(?!\d)/), d = m && ok(+m[1], +m[2], +m[3]); if (d) return { d, certa: true };
+  m = t.match(/(?<!\d)(\d{1,2})[-_.\/ ](\d{1,2})[-_.\/ ](20\d\d|\d\d)(?!\d)/); d = m && ok(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[2], +m[1]); if (d) return { d, certa: true };
+  m = t.match(new RegExp("(?<!\\d)(\\d{1,2})[ _-]*(?:DE[ _-]*)?(" + MESES_N.join("|") + ")")); d = m && perto(MESES_N.indexOf(m[2]) + 1, +m[1]); if (d) return { d, certa: true };
+  m = t.match(/(?<!\d)(\d{1,2})[-_.\/](\d{1,2})(?!\d)/); d = m && perto(+m[2], +m[1]); return d ? { d, certa: false } : null;
+}
+// de qual programação é cada arquivo: a data manda; nome do culto e pessoa são só indício
+async function acharPistas(c: Ctx) {
+  const ev = await chk(c.sb.from("eventos").select("id,titulo,inicio").gte("inicio", new Date(Date.now() - 12 * 36e5).toISOString()).lte("inicio", new Date(Date.now() + 60 * 864e5).toISOString()).order("inicio"));
+  const its = ev.length ? await chk(c.sb.from("programa_itens").select("evento_id,responsavel_nome").in("evento_id", ev.map((e: any) => e.id))) : [];
+  const so = (l: any[]) => { const s = [...new Set(l)]; return s.length === 1 ? ev.find((e: any) => e.id === s[0]) : null; };
+  for (const z of c.arquivos || []) {
+    const nome = z.nome.replace(/\.\w{2,5}$/, ""), w = palavras(nome.replace(/[_\-.]/g, " ")), cab = (z.texto || "").slice(0, 600);
+    for (const [t, por] of [[nome, "data no nome do arquivo"], [cab, "data dentro do arquivo"]]) {
+      const x = dataEscrita(t); if (!x) continue; const l = ev.filter((e: any) => local(e.inicio).slice(0, 10) === x.d);
+      if (l.length) { const e = l.find((e: any) => palavras(e.titulo).some(p => p.length > 4 && p !== "CULTO" && w.includes(p))) || l[0]; z.pista = { id: e.id, culto: l.length > 1 && e === l[0] ? l.map(cultoCurto).join(" ou ") : cultoCurto(e), forte: l.length === 1, por }; break; }
+      if (x.certa && por.includes("nome")) { z.pista = { id: null, culto: `${x.d.slice(8)}/${x.d.slice(5, 7)}, sem programação futura cadastrada nesse dia`, forte: true, por }; break; }
+    }
+    if (z.pista) continue;
+    const pt = so(ev.filter((e: any) => palavras(e.titulo).some(p => p.length > 4 && !/^(CULTO|ESPECIAL|PROGRAMA)$/.test(p) && w.includes(p))).map((e: any) => e.id));
+    const pp = so(its.filter((i: any) => { const r = palavras(i.responsavel_nome || "").filter(p => p.length > 2 && !/^(PR|PASTOR|IRMAO|IRMA|EQUIPE|GRUPO|MINISTERIO)$/.test(p)); return r.length && r.slice(0, 2).every(p => w.includes(p)); }).map((i: any) => i.evento_id));
+    const e = pt || pp; if (e) z.pista = { id: e.id, culto: cultoCurto(e), forte: false, por: pt ? "nome do culto no arquivo" : "nome da pessoa, que só está nesse culto" };
+  }
+}
+// barra a programação errada antes de chegar no Confirmar
+async function conferirDestino(c: Ctx, e: any, zs: any[]) {
+  const dito = c.dito === e.id, lido = (c.arquivos || []).some(z => /pdf|image\//.test(z.tipo || "")) || c.pendentes?.some(p => p.args.evento_id === e.id && p.ferramenta !== "anexar_arquivos");
+  if (!dito) for (const z of zs) if (z.pista?.forte && z.pista.id !== e.id) throw new Error(`O arquivo ${z.nome} parece ser de ${z.pista.culto} (${z.pista.por}), não de ${cultoCurto(e)}. ${z.pista.id ? "Coloque nessa programação" : "Pergunte à pessoa para qual programação ele vai"}.`);
+  if (dito || c.naTela === e.id || lido) return; const sem = zs.filter(z => z.pista?.id !== e.id); if (!sem.length) return;
+  const fut = await chk(c.sb.from("eventos").select("id,titulo,inicio").gte("inicio", new Date(Date.now() - 6 * 36e5).toISOString()).lte("inicio", new Date(Date.now() + 15 * 864e5).toISOString()).order("inicio"));
+  if (fut.length === 1 && fut[0].id === e.id) return;
+  throw new Error(`A pessoa não disse para qual programação vai: ${sem.map(z => z.nome).join(", ")}. Não escolha por ela. Pergunte, dando estas opções: ${fut.slice(0, 5).map(cultoCurto).join("; ")}.`);
+}
 // culto pelo id, nome, data ou os dois; sem nada, o último de que se falou
 async function resolverEvento(c: Ctx, v: any): Promise<any> {
   if (v === undefined || v === null || v === "") { if (!c.eventoAtual) throw new Error("Diga qual culto (nome ou data)."); v = c.eventoAtual; }
@@ -216,13 +253,15 @@ async function preparar(c: Ctx, nome: string, bruto: any): Promise<{ nome: strin
       const arq = c.arquivos || []; if (!arq.length) throw new Error("Nenhum arquivo foi mandado nesta conversa. Peça para a pessoa mandar pelo clipe.");
       const e = await ev(), its = lista(a.itens ?? a.arquivos); if (!its.length) throw new Error("Diga cada arquivo e a parte.");
       const vem = c.pendentes?.some(p => /adicionar_partes|copiar_programa/.test(p.ferramenta) && (p.args.evento_id ?? p.args.para_evento) === a.evento_id); // partes que ainda vão ser criadas neste lote
-      const out = []; for (const x of its) {
+      const out: any[] = [], zs: any[] = []; for (const x of its) {
         const q = semAcento(String(x.arquivo ?? x.nome ?? "")), num = q.match(/^(?:ARQUIVO\s*)?(\d+)$/), f = arq.filter(z => semAcento(z.nome) === q), g = f.length ? f : arq.filter(z => q.length > 2 && semAcento(z.nome).includes(q));
         const z = f.length === 1 ? f[0] : num ? arq.find(z => z.n === +num[1]) : g.length === 1 ? g[0] : null; if (!z) throw new Error(`Não achei o arquivo "${x.arquivo}". Arquivos: ${arq.map(z => z.n + " " + z.nome).join("; ")}`);
-        let p: any = null; if (e) try { p = await acharAlvo(c, e.id, x.parte); } catch (er) { if (!vem) throw er; }
+        zs.push(z); let p: any = null; if (e) try { p = await acharAlvo(c, e.id, x.parte); } catch (er) { if (!vem) throw er; }
         out.push({ n: z.n, nome: z.nome, item_id: p ? p.id : undefined, parte: p ? p.titulo : String(x.parte) });
       }
-      return ok({ evento_id: a.evento_id, itens: out });
+      if (e) await conferirDestino(c, e, zs);
+      const novo = !e && c.pendentes?.find(p => p.ferramenta === "criar_evento" && `$p${p.ordem}.evento_id` === a.evento_id);
+      return ok({ evento_id: a.evento_id, culto: e ? cultoCurto(e) : novo ? `${novo.args.titulo}, ${novo.args.data.slice(8)}/${novo.args.data.slice(5, 7)}` : undefined, itens: out });
     }
     case "adicionar_partes": await ev(); a.partes = lista(a.partes).map(lerParte); if (!a.partes.length || a.partes.some((p: any) => !p.titulo)) throw new Error("Toda parte precisa de título."); return ok(a);
     case "editar_parte": { const p = await parte(); const { evento_id: _e, ...x } = lerParte(a); if (Object.keys(x).length < 2) throw new Error("Diga o que mudar na parte."); return ok({ ...x, nome: p.titulo }); }
@@ -299,6 +338,7 @@ async function chamar(c: Ctx, nome: string, bruto: any): Promise<unknown> {
   if (nome === "criar_evento") out.evento_id = `$p${ordem}.evento_id`;
   if (nome === "cadastrar_voluntario") out.id = `$p${ordem}.id`;
   if (nome === "editar_partes") { const its = await partesDe(c, args.evento_id); const f = its.slice(0, -1).filter((i: any) => i.duracao_min == null && !c.pendentes!.some(x => x.ferramenta === "editar_partes" && x.args.alteracoes.some((y: any) => y.item_id === i.id && y.duracao_min !== undefined))); if (f.length) out.atencao = `Continuam SEM duração: ${f.map((i: any) => i.ordem + " " + i.titulo).join(", ")}. Se o pedido era para todas, prepare estas também.`; }
+  if (nome === "anexar_arquivos") for (const x of args.itens) { const z = c.arquivos!.find(z => z.n === x.n)!; if (z.pista && z.pista.id !== args.evento_id) (out.avise_a_pessoa ??= []).push(`${z.nome} parece ser de ${z.pista.culto} (${z.pista.por})`); }
   if (nome === "anexar_arquivos") { const f = c.arquivos!.filter(x => !x.posto && !c.pendentes!.some(p => p.ferramenta === "anexar_arquivos" && p.args.itens.some((y: any) => y.n === x.n))); if (f.length) out.atencao = `Arquivos ainda sem lugar: ${f.map(x => x.n + " " + x.nome).join(", ")}. Coloque também ou pergunte de quem são (não precisa anexar o arquivo que era só a programação).`; }
   out.aviso = "Preparado, ainda NÃO feito: a pessoa vai tocar em Confirmar. Se faltar algo do pedido, chame a próxima ferramenta; senão, diga em uma frase o que preparou.";
   return out;
@@ -364,7 +404,7 @@ async function executar(c: Ctx, nome: string, a: any): Promise<unknown> {
     }
     case "anexar_link": { await chk(sb.from("anexos").insert({ evento_id: a.evento_id, item_id: a.item_id, tipo: "link", titulo: a.titulo, url: a.url })); c.acoes.push(`Pôs o link em ${a.nome}`); return { ok: true }; }
     case "anexar_arquivos": { // quem envia o arquivo é o aparelho da pessoa, depois de confirmar; aqui só sai o destino de cada um
-      const e = await evento(c, a.evento_id); const l = []; for (const x of a.itens) { const p = x.item_id !== undefined ? { id: x.item_id, titulo: x.parte } : await acharAlvo(c, e.id, x.parte); l.push({ n: x.n, nome: x.nome, evento_id: e.id, item_id: p.id, parte: p.titulo }); }
+      const e = await evento(c, a.evento_id); const l = []; for (const x of a.itens) { const p = x.item_id !== undefined ? { id: x.item_id, titulo: x.parte } : await acharAlvo(c, e.id, x.parte); l.push({ n: x.n, nome: x.nome, evento_id: e.id, item_id: p.id, parte: p.titulo, culto: cultoCurto(e) }); }
       (c.envios ??= []).push(...l); return { arquivos: l.length };
     }
     case "adicionar_partes": {
@@ -555,5 +595,5 @@ async function preencher(c: Ctx, mes: string) {
 }
 
 
-export { TOOLS, chamar, executar, executarLote, substituir, politicaDe, resumoDe, analisar, resolverEvento, partesDe, acharData, quandoEv, palavras, semAcento, local, chk, DSEM };
+export { TOOLS, chamar, executar, executarLote, substituir, politicaDe, resumoDe, analisar, resolverEvento, partesDe, acharData, acharPistas, quandoEv, palavras, semAcento, local, chk, DSEM };
 export type { Ctx };
