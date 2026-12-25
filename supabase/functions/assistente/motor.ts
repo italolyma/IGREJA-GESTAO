@@ -1,7 +1,7 @@
 // Motor do assistente: igual para qualquer provedor e modelo. O modelo só entende o pedido e escolhe a ferramenta;
 // aqui ficam as repetições, a troca para o modelo reserva, a leitura de chamadas escritas como texto e a conferência
 // de que o que ele disse que fez foi mesmo preparado.
-import { TOOLS, chamar, analisar, resolverEvento, partesDe, acharData, acharPistas, quandoEv, palavras, semAcento, local, chk, DSEM, type Ctx } from "./ferramentas.ts";
+import { TOOLS, chamar, analisar, resolverEvento, partesDe, acharData, acharPistas, perguntaDestino, quandoEv, palavras, semAcento, local, chk, DSEM, type Ctx } from "./ferramentas.ts";
 import { MANUAL } from "./manual.ts";
 import { passo, ErroIA, type Msg, type Arq, type Call, type Item } from "./provedores.ts";
 // modelos fracos escrevem a chamada como texto ({"name": "...", "arguments": {...}}) em vez de chamar: aproveita
@@ -44,7 +44,11 @@ export type Opcoes = { prov: string; chave: string; modelos: string[]; sistema: 
 const PROMETEU = /(clique|toque|aperte|confirme)[^.\n]{0,40}confirmar|bot[ãa]o\W{0,4}confirmar|^\W*(pronto|feito)[!.,:]|\b(preparei|apliquei|alterei|atualizei|ajustei|corrigi|removi|adicionei|preenchi|recalculei|coloquei|movi|escalei|criei|anexei|guardei|alterou a parte)\b/i;
 export const FALHOU = "Não consegui preparar essa alteração, então nada mudou. Tente pedir de outro jeito, dizendo o culto e o que mudar.";
 export async function conversar(o: Opcoes): Promise<{ texto: string; modelo: string; reserva: boolean }> {
-  const c = o.c, fim = Date.now() + 115e3, ult = o.hist[o.hist.length - 1].text; let falha: Error | null = null;
+  const c = o.c, fim = Date.now() + 115e3, ult = o.hist[o.hist.length - 1].text;
+  // arquivo sem programação: o sistema pergunta na hora, sem depender da IA (pergunta sobre o arquivo passa direto)
+  const novos = (c.arquivos || []).filter(x => x.novo);
+  if (novos.length && !c.ditos && !/\?\s*$/.test(ult) && !/PROGRAMACAO NOVA|(CRIA|CRIE|CRIAR|MONTA|MONTE|MONTAR)\b.*\bNOV[OA]\b/.test(semAcento(ult))) return { texto: await perguntaDestino(c, novos), modelo: "sistema", reserva: false };
+  let falha: Error | null = null;
   const esperando = /ainda NÃO foram confirmadas/.test(ult);
   const nada = () => !esperando && !c.pendentes!.length && !c.acoes.length && !c.envios?.length;
   const base = (): Item[] => o.hist.map((m, i) => m.role === "user" ? { t: "user", texto: m.text, arqs: i === o.hist.length - 1 ? o.arqs : [] } : { t: "ia", texto: m.text, calls: [], raw: null });
@@ -83,7 +87,9 @@ export async function contexto(c: Ctx, hist: Msg[], aberto?: string): Promise<st
     const d = acharData(f), dia = d ? ev.filter((e: any) => local(e.inicio).slice(0, 10) === d) : [];
     const perto = (l: any[]) => [...l].sort((x, y) => (+new Date(x.inicio) < Date.now() - 6 * 36e5 ? 1 : 0) - (+new Date(y.inicio) < Date.now() - 6 * 36e5 ? 1 : 0) || Math.abs(+new Date(x.inicio) - Date.now()) - Math.abs(+new Date(y.inicio) - Date.now()))[0];
     foco = nomes.length ? perto(nomes.filter((e: any) => !dia.length || dia.includes(e)).length ? nomes.filter((e: any) => !dia.length || dia.includes(e)) : nomes) : dia.length === 1 ? dia[0] : /PROXIMO CULTO/.test(semAcento(f)) ? ev.find((e: any) => +new Date(e.inicio) > Date.now() - 6 * 36e5) : null;
-    if (foco) c.dito = foco.id;
+    // programações que a pessoa citou; "sábado e domingo" cita duas. Arquivo novo só vale o que foi dito junto com ele
+    if (foco && (k === 0 || !c.arquivos?.some(x => x.novo))) { const dias = f.split(/[,;\n]|\se\s/i).map(acharData).filter(Boolean), so = nomes.filter((e: any) => nomes.filter((x: any) => x.titulo === e.titulo).length === 1);
+      c.ditos = [foco.id, ...so.map((e: any) => e.id), ...ev.filter((e: any) => dias.includes(local(e.inicio).slice(0, 10))).map((e: any) => e.id)]; }
     if (foco || (k === 0 && aberto && ev.some((e: any) => e.id === aberto))) break;
   }
   if (!foco && aberto) foco = await chk(c.sb.from("eventos").select("id,titulo,inicio").eq("id", aberto).maybeSingle());
@@ -127,7 +133,7 @@ QUAL FERRAMENTA USAR
 - PDF, Word, foto ou print COM A PROGRAMAÇÃO -> criar_evento (se não existir) e adicionar_partes com TODAS as partes, e definir_equipe. Se o culto já tem partes, NÃO adicione tudo de novo: compare e mude só o que está diferente, e diga o que mudou
 - áudio, slide, vídeo ou documento para usar no culto -> anexar_arquivos, UMA chamada com todos. Decida a parte pelo nome do arquivo, pelo conteúdo, pela duração e pelo responsável (slide de sermão -> SERMÃO; playback de Ana -> a mensagem musical da Ana). Se não der para saber de quem é um arquivo, coloque os outros e pergunte só desse
 - PDF ou Word pode ser a programação OU um material (sermão, ata). Olhe o conteúdo antes de decidir. Vieram os dois juntos? Monte o programa e já anexe os arquivos nas partes
-- de qual programação é o arquivo -> 1º o que a pessoa disse; 2º a pista na lista de arquivos; 3º o culto aberto na tela. Sem nada disso, PERGUNTE para qual programação, dando as opções; não chute o próximo. Arquivos de programações diferentes: uma chamada para cada. Diga sempre o culto e a data que usou
+- de qual programação é o arquivo -> só vale o que a pessoa disse. Se ela não disse, PERGUNTE para qual programação; a pista na lista e o culto aberto servem só de sugestão na pergunta. Arquivos de programações diferentes: uma chamada para cada. Diga sempre o culto e a data que usou
 Em evento_id use o nome ou a data do culto. Em item_id use o número ou o título da parte. Nunca invente códigos. Quem calcula horários é o sistema, não você.
 
 REGRAS

@@ -3313,7 +3313,7 @@ function Assistente({ evento }) {
   const [msgs, setMsgs] = useState(() => { try { return JSON.parse(sessionStorage.getItem("iaMsgs") || "[]"); } catch (e) { return []; } });
   const [txt, setTxt] = useState(""); const [arqs, setArqs] = useState([]); const [busy, setBusy] = useState(false);
   const fimRef = useRef(null), fileRef = useRef(null), pararRef = useRef(null), conversaRef = useRef(false);
-  const [destino, setDestino] = useState(""); // programação escolhida para os arquivos; vazio = a IA descobre ou pergunta
+  const [destino, setDestino] = useState(""); // programação escolhida para os arquivos; vazio = o chat pergunta
   const quandoCulto = e => { const d = new Date(e.inicio); return e.titulo + ", " + d.toLocaleDateString("pt-BR", { weekday: "long" }) + " " + d.toLocaleDateString("pt-BR") ; };
   const cultosArq = a.eventos.filter(e => { const n = new Date(e.inicio) - Date.now(); return e.id === evento || n > -12 * 36e5 && n < 45 * 864e5; }).slice(0, 25);
   const todosRef = useRef([]); const [envio, setEnvio] = useState(""); // arquivos desta conversa (ficam no aparelho até confirmar)
@@ -3341,8 +3341,8 @@ function Assistente({ evento }) {
       const ler = extras ? anex : todosRef.current.filter(x => ehLegivel(x.file) && lista.length - x.vez <= 6).slice(-4);
       const arquivos = await Promise.all(ler.map(async x => ({ nome: x.nome, tipo: x.tipo, base64: await lerBase64(x.file) })));
       if (!extras) { setArqs([]); setDestino(""); }
-      const r = await fnIA({ mensagens: historicoIA(lista), arquivos, anexos: todosRef.current.map(({ n, nome, tipo, dur, texto, posto, file }) => ({ n, nome, tipo, dur, texto, posto, tamanho: file.size })), conversa_id: convId, evento, tela: TELAS_IA[location.hash.slice(1)] || location.hash.slice(1, 40) });
-      setMsgs(m => [...m, { role: "assistant", text: r.texto || "(sem resposta)", acoes: r.acoes, pend: r.pendentes, logId: r.id }]);
+      const r = await fnIA({ mensagens: historicoIA(lista), arquivos, anexos: todosRef.current.map(({ n, nome, tipo, dur, texto, posto, vez, file }) => ({ n, nome, tipo, dur, texto, posto, novo: vez === lista.length && !posto, tamanho: file.size })), conversa_id: convId, evento, tela: TELAS_IA[location.hash.slice(1)] || location.hash.slice(1, 40) });
+      setMsgs(m => [...m, { role: "assistant", text: r.texto || "(sem resposta)", opcoes: r.opcoes, acoes: r.acoes, pend: r.pendentes, logId: r.id }]);
       if (falar || conversaRef.current) dizer(r.texto || "", r.pendentes);
       if (r.envios && r.envios.length) { const t = await mandarArquivos(r.envios); setMsgs(m => [...m, { role: "assistant", text: t, registro: true }]); }
       else if (r.acoes && r.acoes.length) a.load();
@@ -3438,6 +3438,7 @@ function Assistente({ evento }) {
         ${msgs.map((m, k) => html`<div key=${k} class=${"iab " + m.role + (m.erro ? " erro" : "")}>
           ${m.arqs && m.arqs.length > 0 && html`<div class="iaarq"><${Ico} n="clipe" s=${12} /> ${m.arqs.join(", ")}</div>`}
           <div class="iatx">${m.text}</div>
+          ${m.opcoes && m.opcoes.length > 0 && k === msgs.length - 1 && html`<div class="iasug">${m.opcoes.map(o => html`<button key=${o.valor} disabled=${busy} onClick=${() => enviar(o.valor)}>${o.rotulo}</button>`)}</div>`}
           ${m.acoes && m.acoes.length > 0 && html`<div class="iaac">${m.acoes.map((x, i) => html`<div key=${i}>✓ ${x}</div>`)}</div>`}
           ${m.logId && html`<div class="iafb">
             <button class=${m.nota === 1 ? "on" : ""} title="Resposta boa" onClick=${() => avaliar(k, 1)}><${Ico} n="joinha" s=${15} /></button>
@@ -3451,7 +3452,7 @@ function Assistente({ evento }) {
         <div ref=${fimRef}></div>
       </div>
       ${arqs.length > 0 && html`<div class="iachips">${arqs.map((x, i) => html`<span key=${i}><${Ico} n="clipe" s=${12} /> ${x.nome} <button class="ib" onClick=${() => setArqs(arqs.filter((_, j) => j !== i))}>✕</button></span>`)}</div>
-        <label class="iapara">Para qual programação?<select value=${destino} onChange=${e => setDestino(e.target.value)}><option value="">Descobrir pelo arquivo</option>${cultosArq.map(e => html`<option key=${e.id} value=${e.id}>${new Date(e.inicio).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" }).replace(".", "")} – ${e.titulo}</option>`)}</select></label>`}
+        <label class="iapara">Para qual programação?<select value=${destino} onChange=${e => setDestino(e.target.value)}><option value="">Escolha (ou eu pergunto)</option>${cultosArq.map(e => html`<option key=${e.id} value=${e.id}>${new Date(e.inicio).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit" }).replace(".", "")} – ${e.titulo}</option>`)}</select></label>`}
       <form class="iaf" onSubmit=${e => { e.preventDefault(); enviar(); }}>
         <input type="file" ref=${fileRef} accept=${ACEITA_ARQ} multiple style="display:none" onChange=${e => { anexar(e.target.files); e.target.value = ""; }} />
         <button type="button" class="ib" title="Mandar arquivos (PDF, Word, slide, áudio, vídeo, foto)" onClick=${() => fileRef.current.click()}><${Ico} n="clipe" /></button>

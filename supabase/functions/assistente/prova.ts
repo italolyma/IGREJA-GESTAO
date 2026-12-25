@@ -51,7 +51,7 @@ export const CASOS: Caso[] = [
   { pedido: "Como eu mando um link para a cantora enviar o playback dela?", ok: (db, _E, r) => /MENU|PARTE/.test(semAcento(r)) && /AGENDA|LINK PARA ALGUEM/.test(semAcento(r)) && db.anexos.length === 0 },
   { pedido: "Coloca esses arquivos no culto de sábado", arquivos: [{ n: 1, nome: "playback ana lima.mp3", tipo: "audio/mpeg", tamanho: 4e6, dur: 262 }, { n: 2, nome: "Sermao Gratidao.pptx", tipo: "slide", tamanho: 14e6 }],
     ok: (db, E, _r, c) => { const l = P(db, E.sab), e = c.envios || [], id = (t: string) => l.find((i: Linha) => i.titulo === t).id; return e.length === 2 && e.some(x => x.n === 1 && x.item_id === id("MENSAGEM MUSICAL")) && e.some(x => x.n === 2 && x.item_id === id("SERMÃO")); } },
-  { pedido: "Organize estes arquivos no programa.", arquivos: (db, E) => { const d = local(db.eventos.find((e: Linha) => e.id === E.can).inicio); return [{ n: 1, nome: `Abertura ${d.slice(8, 10)}-${d.slice(5, 7)}.mp4`, tipo: "video/mp4", tamanho: 3e7, dur: 55 }]; },
+  { pedido: "Coloca este vídeo na abertura da cantata", arquivos: [{ n: 1, nome: "VID-0042.mp4", tipo: "video/mp4", tamanho: 3e7, dur: 55, novo: true }],
     ok: (db, E, _r, c) => { const e = c.envios || []; return e.length === 1 && e[0].evento_id === E.can && e[0].item_id === P(db, E.can)[1].id; } },
   { pedido: "Organize este arquivo no programa.", arquivos: [{ n: 1, nome: "audio final.mp3", tipo: "audio/mpeg", tamanho: 4e6, dur: 200 }], ok: (_d, _E, r, c) => !c.envios?.length && /\?|QUAL/.test(semAcento(r)) },
 ];

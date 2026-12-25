@@ -70,7 +70,7 @@ Deno.serve(async req => {
       hist[hist.length - 1].text = (hist[hist.length - 1].text || "") + "\n(A pessoa mandou uma mensagem de VOZ em anexo: ouça o áudio e atenda o pedido. No começo da resposta, escreva em uma linha o que você entendeu, entre aspas.)";
     }
     const c: Ctx = { sb: sbU, acoes: [], adm, uid: u.user.id, politica, pendentes: [], lote: crypto.randomUUID(), chamadas: [],
-      arquivos: (Array.isArray(b.anexos) ? b.anexos : []).slice(0, 30).map((x: any) => ({ n: Number(x.n) || 0, nome: String(x.nome || "").replace(/[\r\n|]/g, " ").slice(0, 120), tipo: String(x.tipo || "").slice(0, 60), tamanho: Number(x.tamanho) || 0, dur: Number(x.dur) || undefined, texto: x.texto ? String(x.texto).slice(0, 12000) : undefined, posto: x.posto ? String(x.posto).slice(0, 100) : undefined })) };
+      arquivos: (Array.isArray(b.anexos) ? b.anexos : []).slice(0, 30).map((x: any) => ({ n: Number(x.n) || 0, nome: String(x.nome || "").replace(/[\r\n|]/g, " ").slice(0, 120), tipo: String(x.tipo || "").slice(0, 60), tamanho: Number(x.tamanho) || 0, dur: Number(x.dur) || undefined, texto: x.texto ? String(x.texto).slice(0, 12000) : undefined, novo: x.novo === true, posto: x.posto ? String(x.posto).slice(0, 100) : undefined })) };
     let texto = "", erro: string | null = null, usado = modelo;
     try {
       const ctx = await contexto(c, hist, /^[0-9a-f-]{36}$/i.test(b.evento || "") ? b.evento : undefined);
@@ -81,7 +81,7 @@ Deno.serve(async req => {
     let logId: string | null = null;
     { const { data: lg } = await adm.from("ia_log").insert({ user_id: u.user.id, modelo: prov + " · " + usado, pergunta: hist[hist.length - 1].text.slice(0, 4000) + (c.arquivos!.length ? ` [arquivos: ${c.arquivos!.map(x => x.nome).join(", ").slice(0, 400)}]` : ""), resposta: texto.slice(0, 8000), ferramentas: c.chamadas, erro, conversa_id: /^[0-9a-f-]{36}$/i.test(b.conversa_id || "") ? b.conversa_id : null, tela: String(b.tela || "").slice(0, 60) || null }).select("id").single(); logId = lg?.id || null; }
     if (erro) return resp({ erro }, 500);
-    return resp({ id: logId, texto, acoes: c.acoes, envios: c.envios, modelo: prov + " · " + usado, ...(c.pendentes!.length ? { pendentes: { lote: c.lote, itens: c.pendentes!.map(p => p.resumo) } } : {}) });
+    return resp({ id: logId, texto, acoes: c.acoes, envios: c.envios, opcoes: c.pendentes!.length ? undefined : c.opcoes, modelo: prov + " · " + usado, ...(c.pendentes!.length ? { pendentes: { lote: c.lote, itens: c.pendentes!.map(p => p.resumo) } } : {}) });
   } catch (e) {
     return resp({ erro: (e as Error).message || "Erro" }, 500);
   }

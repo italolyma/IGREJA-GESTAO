@@ -46,7 +46,7 @@ const TOOLS = [
   { name: "bloquear_dias", description: "Marca dias em que uma pessoa não pode servir.", parameters: S({ nome: str(""), datas: { type: "array", items: { type: "string" }, description: "AAAA-MM-DD" } }, ["nome", "datas"]) },
 ];
 
-type Ctx = { sb: any; acoes: string[]; adm?: any; uid?: string; politica?: Record<string, string>; pendentes?: any[]; lote?: string; chamadas?: any[]; eventoAtual?: string; arquivos?: { n: number; nome: string; tipo?: string; tamanho: number; dur?: number; texto?: string; posto?: string; pista?: { id: string | null; culto: string; forte: boolean; por: string } }[]; envios?: { n: number; nome: string; evento_id: string; item_id: string | null; parte: string; culto?: string }[]; dito?: string; naTela?: string };
+type Ctx = { sb: any; acoes: string[]; adm?: any; uid?: string; politica?: Record<string, string>; pendentes?: any[]; lote?: string; chamadas?: any[]; eventoAtual?: string; arquivos?: { n: number; nome: string; tipo?: string; tamanho: number; dur?: number; texto?: string; posto?: string; novo?: boolean; pista?: { id: string | null; culto: string; forte: boolean; por: string } }[]; envios?: { n: number; nome: string; evento_id: string; item_id: string | null; parte: string; culto?: string }[]; ditos?: string[]; naTela?: string; opcoes?: { rotulo: string; valor: string }[] };
 const LEITURA = new Set(["listar_eventos", "ver_programa", "ver_escala", "analisar_programa"]);
 const politicaDe = (c: Ctx, nome: string) => (c.politica || {})[nome === "definir_duracoes" ? "editar_partes" : nome] || (LEITURA.has(nome) ? "livre" : "confirmar");
 function resumoDe(nome: string, a: any): string {
@@ -147,14 +147,20 @@ async function acharPistas(c: Ctx) {
     const e = pt || pp; if (e) z.pista = { id: e.id, culto: cultoCurto(e), forte: false, por: pt ? "nome do culto no arquivo" : "nome da pessoa, que só está nesse culto" };
   }
 }
-// barra a programação errada antes de chegar no Confirmar
+// quem escolhe a programação é a pessoa. Sem ela dizer, o sistema pergunta; a pista só vira a primeira sugestão
+async function perguntaDestino(c: Ctx, zs: any[]) {
+  const fut = await chk(c.sb.from("eventos").select("id,titulo,inicio").gte("inicio", new Date(Date.now() - 12 * 36e5).toISOString()).lte("inicio", new Date(Date.now() + 60 * 864e5).toISOString()).order("inicio"));
+  const cp = zs.filter(z => z.pista?.id).sort((x, y) => +y.pista.forte - +x.pista.forte), sug = [...new Set([...cp.map(z => z.pista.id), c.naTela])];
+  const l = [...sug.map(id => fut.find((e: any) => e.id === id)).filter(Boolean), ...fut.filter((e: any) => !sug.includes(e.id))].slice(0, 6);
+  const opcoes = l.map((e: any) => { const d = local(e.inicio); return { rotulo: cultoCurto(e), valor: `Para: ${e.titulo}, ${DSEM[diaSem(d.slice(0, 10))]} ${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` }; });
+  if (zs.some(z => /pdf|image\/|word|\.docx?$/i.test((z.tipo || "") + " " + z.nome))) opcoes.push({ rotulo: "Criar uma programação nova com o arquivo", valor: "É uma programação nova. Crie o culto a partir do arquivo." });
+  const pistas = cp.slice(0, 4).map(z => `${z.nome}: parece ser de ${z.pista.culto} (${z.pista.por}).`).join("\n");
+  c.opcoes = opcoes;
+  return `Para qual programação ${zs.length > 1 ? "são estes arquivos" : "é este arquivo"}?${pistas ? "\n" + pistas : ""}${zs.length > 1 ? "\nSe forem de programações diferentes, escreva qual vai para cada uma." : ""}`;
+}
 async function conferirDestino(c: Ctx, e: any, zs: any[]) {
-  const dito = c.dito === e.id, lido = (c.arquivos || []).some(z => /pdf|image\//.test(z.tipo || "")) || c.pendentes?.some(p => p.args.evento_id === e.id && p.ferramenta !== "anexar_arquivos");
-  if (!dito) for (const z of zs) if (z.pista?.forte && z.pista.id !== e.id) throw new Error(`O arquivo ${z.nome} parece ser de ${z.pista.culto} (${z.pista.por}), não de ${cultoCurto(e)}. ${z.pista.id ? "Coloque nessa programação" : "Pergunte à pessoa para qual programação ele vai"}.`);
-  if (dito || c.naTela === e.id || lido) return; const sem = zs.filter(z => z.pista?.id !== e.id); if (!sem.length) return;
-  const fut = await chk(c.sb.from("eventos").select("id,titulo,inicio").gte("inicio", new Date(Date.now() - 6 * 36e5).toISOString()).lte("inicio", new Date(Date.now() + 15 * 864e5).toISOString()).order("inicio"));
-  if (fut.length === 1 && fut[0].id === e.id) return;
-  throw new Error(`A pessoa não disse para qual programação vai: ${sem.map(z => z.nome).join(", ")}. Não escolha por ela. Pergunte, dando estas opções: ${fut.slice(0, 5).map(cultoCurto).join("; ")}.`);
+  if (c.ditos?.includes(e.id) || c.pendentes?.some(p => p.args.evento_id === e.id && !/anexar/.test(p.ferramenta))) return;
+  throw new Error(`A pessoa não disse que ${zs.map(z => z.nome).join(", ")} vai para ${cultoCurto(e)}. Não escolha por ela, nem pela pista. Responda só com esta pergunta: ${await perguntaDestino(c, zs)}`);
 }
 // culto pelo id, nome, data ou os dois; sem nada, o último de que se falou
 async function resolverEvento(c: Ctx, v: any): Promise<any> {
@@ -595,5 +601,5 @@ async function preencher(c: Ctx, mes: string) {
 }
 
 
-export { TOOLS, chamar, executar, executarLote, substituir, politicaDe, resumoDe, analisar, resolverEvento, partesDe, acharData, acharPistas, quandoEv, palavras, semAcento, local, chk, DSEM };
+export { TOOLS, chamar, executar, executarLote, substituir, politicaDe, resumoDe, analisar, resolverEvento, partesDe, acharData, acharPistas, perguntaDestino, quandoEv, palavras, semAcento, local, chk, DSEM };
 export type { Ctx };
