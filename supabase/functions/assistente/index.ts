@@ -3,7 +3,8 @@
 // em config_segredos, que só o servidor lê.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { executarLote, type Ctx } from "./ferramentas.ts";
-import { PADRAO, conversar, contexto, instrucoes, listarModelos, testarModelo, type Msg, type Arq } from "./motor.ts";
+import { conversar, contexto, instrucoes } from "./motor.ts";
+import { PADRAO, listarModelos, testarModelo, type Msg, type Arq } from "./provedores.ts";
 import { CASOS, provar } from "./prova.ts";
 
 const cors = {
@@ -45,7 +46,7 @@ Deno.serve(async req => {
       const c: Ctx = { sb: sbU, acoes: [], politica };
       const { falhas, falta } = await executarLote(c, pend, (p, res, erro) => adm.from("ia_pendencias").update(erro ? { status: "erro", resultado: { erro } } : { status: "feito", resultado: res }).eq("id", p.id));
       await adm.from("ia_log").insert({ user_id: u.user.id, modelo: "confirmação", pergunta: "Confirmou " + pend.length + " ação(ões)", resposta: c.acoes.join(" | "), ferramentas: pend.map((p: any) => ({ ferramenta: p.ferramenta, resumo: p.resumo })), erro: falhas.join(" | ") || null });
-      return resp({ acoes: c.acoes, falhas, falta });
+      return resp({ acoes: c.acoes, falhas, falta, envios: c.envios });
     }
     const prov = C.ia_provedor || "gemini", modelo = C.ia_modelo || PADRAO[prov], reserva = cfgIa?.modelo_reserva || "";
     if (b.acao === "testar") { await testarModelo(prov, C.ia_chave, modelo); return resp({ modelo: prov + " · " + modelo }); }
@@ -68,7 +69,8 @@ Deno.serve(async req => {
       if (prov !== "gemini") return resp({ erro: "Mensagem de voz gravada só funciona com o Gemini. Use o ditado do celular ou escreva." }, 400);
       hist[hist.length - 1].text = (hist[hist.length - 1].text || "") + "\n(A pessoa mandou uma mensagem de VOZ em anexo: ouça o áudio e atenda o pedido. No começo da resposta, escreva em uma linha o que você entendeu, entre aspas.)";
     }
-    const c: Ctx = { sb: sbU, acoes: [], adm, uid: u.user.id, politica, pendentes: [], lote: crypto.randomUUID(), chamadas: [] };
+    const c: Ctx = { sb: sbU, acoes: [], adm, uid: u.user.id, politica, pendentes: [], lote: crypto.randomUUID(), chamadas: [],
+      arquivos: (Array.isArray(b.anexos) ? b.anexos : []).slice(0, 30).map((x: any) => ({ n: Number(x.n) || 0, nome: String(x.nome || "").replace(/[\r\n|]/g, " ").slice(0, 120), tipo: String(x.tipo || "").slice(0, 60), tamanho: Number(x.tamanho) || 0, dur: Number(x.dur) || undefined, texto: x.texto ? String(x.texto).slice(0, 12000) : undefined, posto: x.posto ? String(x.posto).slice(0, 100) : undefined })) };
     let texto = "", erro: string | null = null, usado = modelo;
     try {
       const ctx = await contexto(c, hist, /^[0-9a-f-]{36}$/i.test(b.evento || "") ? b.evento : undefined);
@@ -77,9 +79,9 @@ Deno.serve(async req => {
     } catch (e) { erro = (e as Error).message; c.pendentes!.length = 0; }
     if (c.pendentes!.length) await adm.from("ia_pendencias").insert(c.pendentes);
     let logId: string | null = null;
-    { const { data: lg } = await adm.from("ia_log").insert({ user_id: u.user.id, modelo: prov + " · " + usado, pergunta: hist[hist.length - 1].text.slice(0, 4000) + (arqs.length ? ` [${arqs.length} arquivo(s)]` : ""), resposta: texto.slice(0, 8000), ferramentas: c.chamadas, erro, conversa_id: /^[0-9a-f-]{36}$/i.test(b.conversa_id || "") ? b.conversa_id : null, tela: String(b.tela || "").slice(0, 60) || null }).select("id").single(); logId = lg?.id || null; }
+    { const { data: lg } = await adm.from("ia_log").insert({ user_id: u.user.id, modelo: prov + " · " + usado, pergunta: hist[hist.length - 1].text.slice(0, 4000) + (c.arquivos!.length ? ` [arquivos: ${c.arquivos!.map(x => x.nome).join(", ").slice(0, 400)}]` : ""), resposta: texto.slice(0, 8000), ferramentas: c.chamadas, erro, conversa_id: /^[0-9a-f-]{36}$/i.test(b.conversa_id || "") ? b.conversa_id : null, tela: String(b.tela || "").slice(0, 60) || null }).select("id").single(); logId = lg?.id || null; }
     if (erro) return resp({ erro }, 500);
-    return resp({ id: logId, texto, acoes: c.acoes, modelo: prov + " · " + usado, ...(c.pendentes!.length ? { pendentes: { lote: c.lote, itens: c.pendentes!.map(p => p.resumo) } } : {}) });
+    return resp({ id: logId, texto, acoes: c.acoes, envios: c.envios, modelo: prov + " · " + usado, ...(c.pendentes!.length ? { pendentes: { lote: c.lote, itens: c.pendentes!.map(p => p.resumo) } } : {}) });
   } catch (e) {
     return resp({ erro: (e as Error).message || "Erro" }, 500);
   }

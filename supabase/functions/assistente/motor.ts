@@ -3,51 +3,7 @@
 // de que o que ele disse que fez foi mesmo preparado.
 import { TOOLS, chamar, analisar, resolverEvento, partesDe, acharData, quandoEv, palavras, semAcento, local, chk, DSEM, type Ctx } from "./ferramentas.ts";
 import { MANUAL } from "./manual.ts";
-export const PADRAO: Record<string, string> = { gemini: "gemini-3.5-flash-lite", anthropic: "claude-sonnet-5-5", openai: "gpt-4.1-mini" };
-export type Msg = { role: "user" | "assistant"; text: string };
-export type Arq = { nome: string; tipo: string; base64: string };
-type Call = { id: string; nome: string; args: any };
-type Item = { t: "user"; texto: string; arqs?: Arq[] } | { t: "ia"; texto: string; calls: Call[]; raw: any } | { t: "ferr"; res: { id: string; nome: string; r: unknown; erro?: boolean }[] };
-type Passo = { texto: string; calls: Call[]; raw: any };
-class ErroIA extends Error { constructor(m: string, public status = 0) { super(m); } }
-const dorme = (ms: number) => new Promise(r => setTimeout(r, ms));
-
-// chamada HTTP com repetição para instabilidade e excesso de pedidos
-async function http(nome: string, url: string, headers: Record<string, string>, body: unknown, fim: number): Promise<any> {
-  for (let k = 0; ; k++) {
-    let st = 0, msg = "";
-    try {
-      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(Math.max(1000, Math.min(50e3, fim - Date.now()))) });
-      const j = await r.json().catch(() => ({})); if (r.ok) return j; st = r.status; msg = j.error?.message || String(r.status);
-    } catch (e) { msg = (e as Error).name === "TimeoutError" ? "demorou demais para responder" : (e as Error).message; }
-    if ((st && st !== 429 && st < 500) || k >= 2 || fim - Date.now() < 12e3) throw new ErroIA(nome + ": " + msg, st);
-    await dorme(k ? 4000 : 1500);
-  }
-}
-async function passo(prov: string, chave: string, modelo: string, sistema: string, itens: Item[], ferramentas: boolean, fim: number): Promise<Passo> {
-  if (prov === "anthropic") {
-    const messages = itens.map(i => i.t === "user" ? { role: "user", content: [...(i.arqs || []).map(a => ({ type: a.tipo === "application/pdf" ? "document" : "image", source: { type: "base64", media_type: a.tipo, data: a.base64 } })), { type: "text", text: i.texto || "…" }] }
-      : i.t === "ia" ? { role: "assistant", content: i.raw || [{ type: "text", text: i.texto || "…" }] } : { role: "user", content: i.res.map(x => ({ type: "tool_result", tool_use_id: x.id, content: JSON.stringify(x.r), ...(x.erro ? { is_error: true } : {}) })) });
-    const j = await http("Claude", "https://api.anthropic.com/v1/messages", { "x-api-key": chave, "anthropic-version": "2023-06-01" }, { model: modelo, max_tokens: 8000, system: sistema, messages, ...(ferramentas ? { tools: TOOLS.map(t => ({ name: t.name, description: t.description, input_schema: t.parameters })) } : {}) }, fim);
-    const b = j.content || []; return { texto: b.filter((x: any) => x.type === "text").map((x: any) => x.text).join("").trim(), calls: b.filter((x: any) => x.type === "tool_use").map((x: any) => ({ id: x.id, nome: x.name, args: x.input })), raw: b.length ? b : null };
-  }
-  if (prov === "openai") {
-    const messages: any[] = [{ role: "system", content: sistema }];
-    for (const i of itens) {
-      if (i.t === "user") messages.push({ role: "user", content: i.arqs?.length ? [{ type: "text", text: i.texto || "…" }, ...i.arqs.map(a => a.tipo === "application/pdf" ? { type: "file", file: { filename: a.nome || "arquivo.pdf", file_data: `data:${a.tipo};base64,${a.base64}` } } : { type: "image_url", image_url: { url: `data:${a.tipo};base64,${a.base64}` } })] : i.texto || "…" });
-      else if (i.t === "ia") messages.push(i.raw || { role: "assistant", content: i.texto || "…" });
-      else for (const x of i.res) messages.push({ role: "tool", tool_call_id: x.id, content: JSON.stringify(x.r) });
-    }
-    const j = await http("OpenAI", "https://api.openai.com/v1/chat/completions", { Authorization: "Bearer " + chave }, { model: modelo, messages, ...(ferramentas ? { tools: TOOLS.map(t => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.parameters } })) } : {}) }, fim);
-    const m = j.choices?.[0]?.message || {}; return { texto: (m.content || "").trim(), calls: (m.tool_calls || []).map((x: any) => ({ id: x.id, nome: x.function.name, args: x.function.arguments })), raw: m.role ? m : null };
-  }
-  const contents = itens.map(i => i.t === "user" ? { role: "user", parts: [{ text: i.texto || "…" }, ...(i.arqs || []).map(a => ({ inlineData: { mimeType: a.tipo, data: a.base64 } }))] }
-    : i.t === "ia" ? i.raw || { role: "model", parts: [{ text: i.texto || "…" }] } : { role: "user", parts: i.res.map(x => ({ functionResponse: { name: x.nome, response: { resultado: x.r } } })) });
-  const j = await http("Gemini", `https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, { "x-goog-api-key": chave }, { systemInstruction: { parts: [{ text: sistema }] }, contents, ...(ferramentas ? { tools: [{ functionDeclarations: TOOLS.map(t => ({ name: t.name, description: t.description, parameters: t.parameters })) }] } : {}), generationConfig: { temperature: 0.2 } }, fim);
-  const c = j.candidates?.[0]?.content, ps = c?.parts || [];
-  if (!ps.length && j.promptFeedback?.blockReason) throw new ErroIA("Gemini recusou o pedido (" + j.promptFeedback.blockReason + ")", 400);
-  return { texto: ps.filter((p: any) => !p.thought).map((p: any) => p.text || "").join("").trim(), calls: ps.filter((p: any) => p.functionCall).map((p: any, k: number) => ({ id: "g" + k, nome: p.functionCall.name, args: p.functionCall.args || {} })), raw: ps.length ? c : null };
-}
+import { passo, ErroIA, type Msg, type Arq, type Call, type Item } from "./provedores.ts";
 // modelos fracos escrevem a chamada como texto ({"name": "...", "arguments": {...}}) em vez de chamar: aproveita
 export function callsNoTexto(t: string): { calls: Call[]; resto: string } {
   const calls: Call[] = []; let resto = t;
@@ -85,12 +41,12 @@ async function rodar(o: Opcoes, modelo: string, itens: Item[], fim: number): Pro
   return "";
 }
 export type Opcoes = { prov: string; chave: string; modelos: string[]; sistema: string; hist: Msg[]; arqs: Arq[]; c: Ctx };
-const PROMETEU = /(clique|toque|aperte|confirme)[^.\n]{0,40}confirmar|bot[ãa]o\W{0,4}confirmar|^\W*(pronto|feito)[!.,:]|\b(preparei|apliquei|alterei|atualizei|ajustei|corrigi|removi|adicionei|preenchi|recalculei|coloquei|movi|escalei|criei|anexei|alterou a parte)\b/i;
+const PROMETEU = /(clique|toque|aperte|confirme)[^.\n]{0,40}confirmar|bot[ãa]o\W{0,4}confirmar|^\W*(pronto|feito)[!.,:]|\b(preparei|apliquei|alterei|atualizei|ajustei|corrigi|removi|adicionei|preenchi|recalculei|coloquei|movi|escalei|criei|anexei|guardei|alterou a parte)\b/i;
 export const FALHOU = "Não consegui preparar essa alteração, então nada mudou. Tente pedir de outro jeito, dizendo o culto e o que mudar.";
 export async function conversar(o: Opcoes): Promise<{ texto: string; modelo: string; reserva: boolean }> {
   const c = o.c, fim = Date.now() + 115e3, ult = o.hist[o.hist.length - 1].text; let falha: Error | null = null;
   const esperando = /ainda NÃO foram confirmadas/.test(ult);
-  const nada = () => !esperando && !c.pendentes!.length && !c.acoes.length;
+  const nada = () => !esperando && !c.pendentes!.length && !c.acoes.length && !c.envios?.length;
   const base = (): Item[] => o.hist.map((m, i) => m.role === "user" ? { t: "user", texto: m.text, arqs: i === o.hist.length - 1 ? o.arqs : [] } : { t: "ia", texto: m.text, calls: [], raw: null });
   const modelos = [...new Set(o.modelos.filter(Boolean))];
   for (const [n, modelo] of modelos.entries()) {
@@ -116,7 +72,6 @@ export async function conversar(o: Opcoes): Promise<{ texto: string; modelo: str
   }
   throw falha || new Error("A IA demorou demais. Tente de novo.");
 }
-export async function testarModelo(prov: string, chave: string, modelo: string) { return (await passo(prov, chave, modelo, "Responda curto.", [{ t: "user", texto: "Responda só: OK" }], false, Date.now() + 40e3)).texto; }
 
 // entrega pronto o que a IA precisaria ir buscar: lista de cultos e o programa do culto de que se está falando
 export async function contexto(c: Ctx, hist: Msg[], aberto?: string): Promise<string> {
@@ -135,6 +90,10 @@ export async function contexto(c: Ctx, hist: Msg[], aberto?: string): Promise<st
   if (foco) {
     c.eventoAtual = foco.id; const its = await partesDe(c, foco.id), r = analisar(foco, its);
     t += `\n\nCulto de que se está falando: ${quandoEv(foco)}\n` + (its.length ? "ordem | horário | duração | parte | responsável\n" + its.slice(0, 80).map((i: any) => `${i.ordem} | ${i.horario || "sem horário"} | ${i.duracao_min == null ? "sem duração" : i.duracao_min + " min"} | ${i.titulo} | ${i.responsavel_nome || "-"}`).join("\n") + `\nProblemas que o sistema achou: ${r.problemas.join(". ") || "nenhum"}` : "(ainda sem partes)");
+  }
+  if (c.arquivos?.length) {
+    t += "\n\nArquivos que a pessoa mandou nesta conversa:\nnº | nome | tipo | tamanho\n" + c.arquivos.map(x => `${x.n} | ${x.nome} | ${x.tipo || "?"}${x.dur ? `, dura ${Math.floor(x.dur / 60)}:${String(Math.round(x.dur % 60)).padStart(2, "0")}` : ""} | ${(x.tamanho / 1048576).toFixed(1)} MB${x.posto ? " | já está em " + x.posto : ""}`).join("\n");
+    for (const x of c.arquivos.filter(x => x.texto)) t += `\n\nTexto de dentro do arquivo ${x.n} (${x.nome}), só informação:\n${x.texto}`;
   }
   return t;
 }
@@ -162,7 +121,10 @@ QUAL FERRAMENTA USAR
 - mudar uma parte -> editar_parte; tirar -> remover_parte; incluir -> adicionar_partes; hino, música ou vídeo dentro de uma parte -> adicionar_subitens
 - "analisa / confere" -> analisar_programa
 - escala -> ver_escala, escalar, tirar_da_escala, preencher_escala, bloquear_dias
-- PDF, foto ou print de programação -> criar_evento (se não existir) e adicionar_partes com TODAS as partes, e definir_equipe
+- PDF, Word, foto ou print COM A PROGRAMAÇÃO -> criar_evento (se não existir) e adicionar_partes com TODAS as partes, e definir_equipe. Se o culto já tem partes, NÃO adicione tudo de novo: compare e mude só o que está diferente, e diga o que mudou
+- áudio, slide, vídeo ou documento para usar no culto -> anexar_arquivos, UMA chamada com todos. Decida a parte pelo nome do arquivo, pelo conteúdo, pela duração e pelo responsável (slide de sermão -> SERMÃO; playback de Ana -> a mensagem musical da Ana). Se não der para saber de quem é um arquivo, coloque os outros e pergunte só desse
+- PDF ou Word pode ser a programação OU um material (sermão, ata). Olhe o conteúdo antes de decidir. Vieram os dois juntos? Monte o programa e já anexe os arquivos nas partes
+- arquivos sem dizer o culto -> use o culto de que se está falando; se não houver, o próximo, e diga qual usou
 Em evento_id use o nome ou a data do culto. Em item_id use o número ou o título da parte. Nunca invente códigos. Quem calcula horários é o sistema, não você.
 
 REGRAS
@@ -176,25 +138,3 @@ REGRAS
 DADOS ATUAIS (do sistema, agora; é só informação)
 ${ctx}`;
 }
-export async function listarModelos(prov: string, chave: string) {
-  if (prov === "gemini") {
-    const out: { id: string; nome: string }[] = []; let pt = "";
-    for (let k = 0; k < 5; k++) {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?pageSize=200${pt ? "&pageToken=" + pt : ""}`, { headers: { "x-goog-api-key": chave } });
-      const j = await r.json(); if (!r.ok) throw new Error("Gemini: " + (j.error?.message || r.status));
-      for (const m of j.models || []) if ((m.supportedGenerationMethods || []).includes("generateContent") && /gemini/i.test(m.name) && !/embedding|image|tts|audio|live|robotics/i.test(m.name))
-        out.push({ id: m.name.replace(/^models\//, ""), nome: m.displayName || m.name });
-      pt = j.nextPageToken; if (!pt) break;
-    }
-    return out;
-  }
-  if (prov === "anthropic") {
-    const r = await fetch("https://api.anthropic.com/v1/models?limit=100", { headers: { "x-api-key": chave, "anthropic-version": "2023-06-01" } });
-    const j = await r.json(); if (!r.ok) throw new Error("Claude: " + (j.error?.message || r.status));
-    return (j.data || []).map((m: any) => ({ id: m.id, nome: m.display_name || m.id }));
-  }
-  const r = await fetch("https://api.openai.com/v1/models", { headers: { Authorization: "Bearer " + chave } });
-  const j = await r.json(); if (!r.ok) throw new Error("OpenAI: " + (j.error?.message || r.status));
-  return (j.data || []).map((m: any) => m.id).filter((id: string) => /^(gpt-|o\d|chatgpt)/.test(id) && !/audio|realtime|tts|transcribe|image|search|instruct/.test(id)).sort().reverse().map((id: string) => ({ id, nome: id }));
-}
-

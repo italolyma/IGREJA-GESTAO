@@ -1840,6 +1840,15 @@ function AvisoLink({ url, form }) { // form: mostra também o nome do vídeo, pa
 }
 const motivoFalha = m => /incomplete youtube id|truncated/i.test(m) ? "link incompleto" : /private video/i.test(m) ? "vídeo privado" : /unavailable|removed|not available|terminated/i.test(m) ? "vídeo indisponível ou apagado do YouTube" : /getaddrinfo|resolve host|timed out|network/i.test(m) ? "sem internet na hora de baixar" : m;
 const IDIOMAS = { pt: "PT", original: "original", en: "EN", es: "ES" };
+async function enviarArquivo(file, { evento_id, item_id, titulo, aoProgresso }) {
+  if (file.size > LIM_SUPA) return enviarGrande(file, { evento_id, item_id, titulo, aoProgresso });
+  const limpo = file.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w.\-]+/g, "_");
+  const path = `${evento_id}/${crypto.randomUUID()}-${limpo}`;
+  const up = await sb.storage.from("anexos").upload(path, file, { contentType: file.type || undefined });
+  if (up.error) throw up.error;
+  const { error } = await sb.from("anexos").insert({ evento_id, item_id, tipo: "arquivo", titulo, storage_path: path, tamanho: file.size });
+  if (error) { sb.storage.from("anexos").remove([path]); throw error; }
+}
 function AnexoForm({ ev, itemId, onClose }) {
   const [pct, setPct] = useState("");
   const a = useApp();
@@ -1860,13 +1869,7 @@ function AnexoForm({ ev, itemId, onClose }) {
         if (error) throw error;
       } else {
         for (const file of files) {
-          if (file.size > LIM_SUPA) { await enviarGrande(file, { evento_id: ev.id, item_id: itemId, titulo: files.length === 1 && titulo.trim() ? titulo.trim() : file.name, aoProgresso: p => setPct(file.name + ": " + p + "%") }); continue; }
-          const limpo = file.name.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w.\-]+/g, "_");
-          const path = `${ev.id}/${crypto.randomUUID()}-${limpo}`;
-          const up = await sb.storage.from("anexos").upload(path, file, { contentType: file.type || undefined });
-          if (up.error) throw up.error;
-          const { error } = await sb.from("anexos").insert({ evento_id: ev.id, item_id: itemId, tipo: "arquivo", titulo: files.length === 1 && titulo.trim() ? titulo.trim() : file.name, storage_path: path, tamanho: file.size });
-          if (error) throw error;
+          await enviarArquivo(file, { evento_id: ev.id, item_id: itemId, titulo: files.length === 1 && titulo.trim() ? titulo.trim() : file.name, aoProgresso: p => setPct(file.name + ": " + p + "%") });
         }
       }
       a.notify("Enviado!"); await a.load(); onClose();
@@ -3134,7 +3137,7 @@ const fnIA = async body => { const { data, error } = await sb.functions.invoke("
   if (data && data.erro) throw new Error(data.erro); return data; };
 const IA_FERR = [
   ["Consultar", [["listar_eventos", "Ver a lista de cultos"], ["ver_programa", "Ver o programa de um culto"], ["ver_escala", "Ver a escala do mês"], ["analisar_programa", "Conferir um programa"]]],
-  ["Programação", [["criar_evento", "Criar culto/evento"], ["editar_evento", "Mudar título, data ou hora do culto"], ["copiar_programa", "Montar copiando de outro culto"], ["adicionar_partes", "Adicionar partes"], ["anexar_link", "Pôr link numa parte"], ["editar_parte", "Alterar parte"], ["editar_partes", "Alterar várias partes"], ["recalcular_horarios", "Refazer horários em sequência"], ["mover_parte", "Mudar parte de posição"], ["adicionar_subitens", "Pôr hinos/vídeos nas partes"], ["ajustar_horarios", "Mudar horários em bloco"], ["definir_equipe", "Equipe do dia"]]],
+  ["Programação", [["criar_evento", "Criar culto/evento"], ["editar_evento", "Mudar título, data ou hora do culto"], ["copiar_programa", "Montar copiando de outro culto"], ["adicionar_partes", "Adicionar partes"], ["anexar_link", "Pôr link numa parte"], ["anexar_arquivos", "Guardar arquivos do chat nas partes"], ["editar_parte", "Alterar parte"], ["editar_partes", "Alterar várias partes"], ["recalcular_horarios", "Refazer horários em sequência"], ["mover_parte", "Mudar parte de posição"], ["adicionar_subitens", "Pôr hinos/vídeos nas partes"], ["ajustar_horarios", "Mudar horários em bloco"], ["definir_equipe", "Equipe do dia"]]],
   ["Apagar", [["remover_parte", "Remover parte"], ["remover_subitem", "Tirar hino/vídeo"]]],
   ["Escala", [["escalar", "Escalar pessoa"], ["tirar_da_escala", "Tirar da escala"], ["preencher_escala", "Preencher automático"], ["cadastrar_voluntario", "Cadastrar quem serve"], ["bloquear_dias", "Bloquear dias de alguém"]]],
 ];
@@ -3272,6 +3275,23 @@ const ICO = {
 };
 const Ico = ({ n, s = 20 }) => html`<svg width=${s} height=${s} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n].split(" M").map((d, i) => html`<path key=${i} d=${(i ? "M" : "") + d} />`)}</svg>`;
 
+// o que dá para saber de um arquivo sem mandar ele para a IA: duração do áudio/vídeo e o texto do Word/slide
+const ehLegivel = f => /^(application\/pdf|image\/(png|jpeg|webp|gif))$/.test(f.type) && f.size <= 8 * 1048576;
+function duracaoDe(file) {
+  if (!/^(audio|video)\//.test(file.type)) return Promise.resolve(undefined);
+  return new Promise(ok => { const el = document.createElement(file.type.startsWith("video") ? "video" : "audio"), u = URL.createObjectURL(file); const fim = d => { URL.revokeObjectURL(u); ok(isFinite(d) && d > 0 ? Math.round(d) : undefined); };
+    el.preload = "metadata"; el.onloadedmetadata = () => fim(el.duration); el.onerror = () => fim(0); setTimeout(() => fim(0), 4000); el.src = u; });
+}
+async function textoDe(file) {
+  try {
+    if (/\.txt$/i.test(file.name) && file.size < 200000) return (await file.text()).slice(0, 12000);
+    const doc = /\.docx$/i.test(file.name), sl = /\.pptx$/i.test(file.name); if (!doc && !sl || file.size > 60 * 1048576) return undefined;
+    const zip = await new (await carregaJSZip())().loadAsync(file);
+    const limpa = x => new DOMParser().parseFromString("<x>" + x.replace(/<w:tab\/>/g, " \t ").replace(/<\/w:p>\s*<\/w:tc>/g, " | </w:tc>").replace(/<\/(w:p|a:p|w:tr)>/g, "\n</$1>").replace(/<(\/?)\w+:/g, "<$1").replace(/\s\w+:[\w-]+="[^"]*"/g, "").replace(/<\?xml[^>]*>/, "") + "</x>", "text/html").body.textContent.replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
+    if (doc) return limpa(await zip.file("word/document.xml").async("string")).slice(0, 12000);
+    let t = ""; for (let n = 1; n <= 3; n++) { const f = zip.file("ppt/slides/slide" + n + ".xml"); if (f) t += limpa(await f.async("string")) + "\n"; } return t.slice(0, 700) || undefined;
+  } catch (e) { return undefined; }
+}
 // o resultado dos botões vai como registro do sistema, não como fala da IA (senão ela imita e "faz de conta" que fez)
 function historicoIA(lista) {
   const out = []; let reg = [];
@@ -3291,6 +3311,7 @@ function Assistente({ evento }) {
   const [msgs, setMsgs] = useState(() => { try { return JSON.parse(sessionStorage.getItem("iaMsgs") || "[]"); } catch (e) { return []; } });
   const [txt, setTxt] = useState(""); const [arqs, setArqs] = useState([]); const [busy, setBusy] = useState(false);
   const fimRef = useRef(null), fileRef = useRef(null), pararRef = useRef(null), conversaRef = useRef(false);
+  const todosRef = useRef([]); const [envio, setEnvio] = useState(""); // arquivos desta conversa (ficam no aparelho até confirmar)
   const [ouvindo, setOuvindo] = useState(false);
   const [falar, setFalar] = useState(() => { try { return localStorage.getItem("iaFalar") === "1"; } catch (e) { return false; } });
   const [conversa, setConversa] = useState(false);
@@ -3307,17 +3328,31 @@ function Assistente({ evento }) {
       if (/^(sim|ok|confirm(ar|a|o|ado)|pode( fazer| confirmar| sim)?|isso( mesmo)?|fa[çc]a|faz)[\s.!]*$/i.test(t)) { setTxt(""); setMsgs(l => [...l, { role: "user", text: t }]); return decidir(esp, "confirmar"); }
       if (/^(n[ãa]o|cancela(r)?)[\s.!]*$/i.test(t)) { setTxt(""); setMsgs(l => [...l, { role: "user", text: t }]); return decidir(esp, "cancelar"); }
     }
-    const nova = { role: "user", text: t || "Monte a programação a partir deste arquivo.", arqs: anex.map(x => x.nome) };
+    const nova = { role: "user", text: t || (anex.length === 1 && ehLegivel(anex[0].file) ? "Veja este arquivo e organize no sistema." : "Organize estes arquivos no programa."), arqs: extras ? [] : anex.map(x => x.nome) };
     const lista = [...msgs, nova]; setMsgs(lista); setTxt(""); setBusy(true);
     try {
-      const arquivos = await Promise.all(anex.map(async x => ({ nome: x.nome, tipo: x.tipo, base64: await lerBase64(x.file) })));
+      if (!extras) for (const x of anex) if (!x.n) { x.n = todosRef.current.reduce((m, z) => Math.max(m, z.n), 0) + 1; x.vez = lista.length; [x.dur, x.texto] = await Promise.all([duracaoDe(x.file), textoDe(x.file)]); todosRef.current.push(x); }
+      // a IA lê PDF e imagem; reenvia os das últimas mensagens para "agora monta com esse PDF" funcionar
+      const ler = extras ? anex : todosRef.current.filter(x => ehLegivel(x.file) && lista.length - x.vez <= 6).slice(-4);
+      const arquivos = await Promise.all(ler.map(async x => ({ nome: x.nome, tipo: x.tipo, base64: await lerBase64(x.file) })));
       if (!extras) setArqs([]);
-      const r = await fnIA({ mensagens: historicoIA(lista), arquivos, conversa_id: convId, evento, tela: TELAS_IA[location.hash.slice(1)] || location.hash.slice(1, 40) });
+      const r = await fnIA({ mensagens: historicoIA(lista), arquivos, anexos: todosRef.current.map(({ n, nome, tipo, dur, texto, posto, file }) => ({ n, nome, tipo, dur, texto, posto, tamanho: file.size })), conversa_id: convId, evento, tela: TELAS_IA[location.hash.slice(1)] || location.hash.slice(1, 40) });
       setMsgs(m => [...m, { role: "assistant", text: r.texto || "(sem resposta)", acoes: r.acoes, pend: r.pendentes, logId: r.id }]);
       if (falar || conversaRef.current) dizer(r.texto || "", r.pendentes);
-      if (r.acoes && r.acoes.length) a.load();
+      if (r.envios && r.envios.length) { const t = await mandarArquivos(r.envios); setMsgs(m => [...m, { role: "assistant", text: t, registro: true }]); }
+      else if (r.acoes && r.acoes.length) a.load();
     } catch (e) { setMsgs(m => [...m, { role: "assistant", text: "⚠ " + e.message, erro: true }]); }
     setBusy(false);
+  }
+  async function mandarArquivos(envios) {
+    const foi = [], nao = [];
+    for (const [k, x] of envios.entries()) {
+      const z = todosRef.current.find(y => y.n === x.n && y.nome === x.nome), diz = p => setEnvio(`Enviando ${k + 1} de ${envios.length}: ${x.nome}${p ? " (" + p + "%)" : ""}`); diz();
+      if (!z) { nao.push(x.nome + ": o arquivo não está mais aberto aqui, mande de novo"); continue; }
+      try { await enviarArquivo(z.file, { evento_id: x.evento_id, item_id: x.item_id, titulo: z.nome, aoProgresso: diz }); z.posto = x.parte; foi.push(x.nome + " em " + bonito(x.parte)); } catch (e) { nao.push(x.nome + ": " + e.message); }
+    }
+    setEnvio(""); await a.load();
+    return (foi.length ? "Arquivos guardados: " + foi.join("; ") + "." : "") + (nao.length ? (foi.length ? "\n\n" : "") + "Não enviou: " + nao.join("; ") + "." : "");
   }
   // ===== voz: ditado do navegador (ou gravação enviada ao Gemini) e leitura das respostas =====
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -3362,17 +3397,18 @@ function Assistente({ evento }) {
     const m = msgs[k]; setBusy(true);
     try {
       const r = await fnIA({ acao, lote: m.pend.lote });
+      const arq = r.envios && r.envios.length ? await mandarArquivos(r.envios) : "";
       setMsgs(l => l.map((x, i) => i === k ? { ...x, pend: { ...x.pend, estado: acao === "confirmar" ? "feito" : "cancelado", falhas: r.falhas } } : x)
-        .concat(acao === "confirmar" ? [{ role: "assistant", text: (r.acoes || []).length ? "Pronto! " + r.acoes.join("; ") + "." + (r.falta && r.falta.length ? "\n\nConferi o programa e ainda falta: " + r.falta.join(". ") + "." : "") : "Nada foi alterado.", acoes: [], registro: true }] : []));
+        .concat(acao === "confirmar" ? [{ role: "assistant", text: arq && !(r.acoes || []).length ? arq : (r.acoes || []).length ? "Pronto! " + (arq ? arq + "\n\n" : "") + r.acoes.join("; ") + "." + (r.falta && r.falta.length ? "\n\nConferi o programa e ainda falta: " + r.falta.join(". ") + "." : "") : "Nada foi alterado.", acoes: [], registro: true }] : []));
       if (acao === "confirmar") a.load();
     } catch (e) { setMsgs(l => [...l, { role: "assistant", text: "⚠ " + e.message, erro: true }]); }
     setBusy(false);
   }
   function anexar(fs) {
-    const ok = [...fs].filter(f => /^(application\/pdf|image\/(png|jpeg|webp|gif))$/.test(f.type));
-    if (ok.length < fs.length) a.notify("Só PDF ou imagem (print, foto)", true);
-    if (ok.some(f => f.size > 8 * 1048576)) return a.notify("Arquivo maior que 8 MB", true);
-    setArqs([...arqs, ...ok.map(f => ({ file: f, nome: f.name, tipo: f.type }))].slice(0, 4));
+    const ok = [...fs].filter(f => f.size <= LIM_R2 && f.size > 0);
+    if (ok.length < fs.length) a.notify("Arquivo vazio ou maior que 150 MB não entra", true);
+    if (arqs.length + ok.length > 20) a.notify("Até 20 arquivos por vez", true);
+    setArqs([...arqs, ...ok.map(f => ({ file: f, nome: f.name, tipo: f.type || (f.name.match(/\.\w+$/) || [""])[0] }))].slice(0, 20));
   }
   const sugest = ["Monte o culto de sábado com base no último", "Analise a programação do próximo culto", "Preencha a escala do mês que vem", "Empurre tudo 5 minutos no próximo culto"];
   return html`
@@ -3380,12 +3416,12 @@ function Assistente({ evento }) {
     ${aberto && html`<div class="iap">
       <div class="iah"><b class="row" style="gap:6px;align-items:center"><${Ico} n="brilho" s=${18} /> Assistente</b><span class="row" style="gap:4px;align-items:center">
         <button class=${"ib" + (conversa ? " iaon" : "")} title="Conversa por voz (fala e ouve, sem tocar na tela)" onClick=${alternaConversa}><${Ico} n="conversa" /></button>
-        <button class="ib" title=${falar ? "Parar de ler as respostas" : "Ler as respostas em voz alta"} onClick=${alternaFalar}><${Ico} n=${falar ? "somOn" : "somOff"} /></button>${msgs.length > 0 && html`<button class="lnk" onClick=${() => { setMsgs([]); setConvId(crypto.randomUUID()); }}>nova conversa</button>`}<button class="ib" title="Fechar" onClick=${() => setAberto(false)}><${Ico} n="fechar" /></button></span></div>
+        <button class="ib" title=${falar ? "Parar de ler as respostas" : "Ler as respostas em voz alta"} onClick=${alternaFalar}><${Ico} n=${falar ? "somOn" : "somOff"} /></button>${msgs.length > 0 && html`<button class="lnk" onClick=${() => { setMsgs([]); todosRef.current = []; setConvId(crypto.randomUUID()); }}>nova conversa</button>`}<button class="ib" title="Fechar" onClick=${() => setAberto(false)}><${Ico} n="fechar" /></button></span></div>
       <div class="iam" onDragOver=${e => e.preventDefault()} onDrop=${e => { e.preventDefault(); anexar(e.dataTransfer.files); }}>
-        ${msgs.length === 0 && html`<div class="mut" style="padding:6px 2px">Peça em linguagem normal — eu monto programação, escala e analiso o culto. Também dá para mandar o PDF ou o print da programação pelo clipe, ou falar pelo microfone.
+        ${msgs.length === 0 && html`<div class="mut" style="padding:6px 2px">Peça em linguagem normal — eu monto programação, escala e analiso o culto. Pelo clipe você manda a programação em PDF, Word ou print e eu monto o culto. Também dá para mandar vários áudios, slides e vídeos de uma vez, e eu coloco cada um na parte certa.
           <div class="iasug">${sugest.map(s => html`<button key=${s} onClick=${() => enviar(s)}>${s}</button>`)}</div></div>`}
         ${msgs.map((m, k) => html`<div key=${k} class=${"iab " + m.role + (m.erro ? " erro" : "")}>
-          ${m.arqs && m.arqs.length > 0 && html`<div class="iaarq">📎 ${m.arqs.join(", ")}</div>`}
+          ${m.arqs && m.arqs.length > 0 && html`<div class="iaarq"><${Ico} n="clipe" s=${12} /> ${m.arqs.join(", ")}</div>`}
           <div class="iatx">${m.text}</div>
           ${m.acoes && m.acoes.length > 0 && html`<div class="iaac">${m.acoes.map((x, i) => html`<div key=${i}>✓ ${x}</div>`)}</div>`}
           ${m.logId && html`<div class="iafb">
@@ -3396,13 +3432,13 @@ function Assistente({ evento }) {
             ${m.pend.itens.map((x, i) => html`<div key=${i}>• ${x}</div>`)}
             ${m.pend.falhas && m.pend.falhas.length > 0 && html`<div style="color:var(--err);margin-top:4px">${m.pend.falhas.map(x => html`<div>⚠ ${x}</div>`)}</div>`}
             ${!m.pend.estado && html`<div class="row" style="gap:6px;margin-top:8px"><button class="btn sm ok" disabled=${busy} onClick=${() => decidir(k, "confirmar")}>✓ Confirmar</button><button class="btn sm sec" disabled=${busy} onClick=${() => decidir(k, "cancelar")}>Cancelar</button></div>`}</div>`}</div>`)}
-        ${busy && html`<div class="iab assistant"><span class="iadots"><i></i><i></i><i></i></span></div>`}
+        ${busy && html`<div class="iab assistant"><span class="iadots"><i></i><i></i><i></i></span>${envio && html`<div class="mut" style="font-size:13px;margin-top:4px" role="status">${envio}</div>`}</div>`}
         <div ref=${fimRef}></div>
       </div>
-      ${arqs.length > 0 && html`<div class="iachips">${arqs.map((x, i) => html`<span key=${i}>📎 ${x.nome} <button class="ib" onClick=${() => setArqs(arqs.filter((_, j) => j !== i))}>✕</button></span>`)}</div>`}
+      ${arqs.length > 0 && html`<div class="iachips">${arqs.map((x, i) => html`<span key=${i}><${Ico} n="clipe" s=${12} /> ${x.nome} <button class="ib" onClick=${() => setArqs(arqs.filter((_, j) => j !== i))}>✕</button></span>`)}</div>`}
       <form class="iaf" onSubmit=${e => { e.preventDefault(); enviar(); }}>
-        <input type="file" ref=${fileRef} accept="application/pdf,image/*" multiple style="display:none" onChange=${e => { anexar(e.target.files); e.target.value = ""; }} />
-        <button type="button" class="ib" title="Anexar PDF ou print" onClick=${() => fileRef.current.click()}><${Ico} n="clipe" /></button>
+        <input type="file" ref=${fileRef} accept=${ACEITA_ARQ} multiple style="display:none" onChange=${e => { anexar(e.target.files); e.target.value = ""; }} />
+        <button type="button" class="ib" title="Mandar arquivos (PDF, Word, slide, áudio, vídeo, foto)" onClick=${() => fileRef.current.click()}><${Ico} n="clipe" /></button>
         <button type="button" class=${"ib iamic" + (ouvindo ? " on" : "")} title=${ouvindo ? "Parar" : "Falar"} onClick=${microfone}><${Ico} n=${ouvindo ? "parar" : "mic"} /></button>
         <textarea rows="1" value=${txt} placeholder=${ouvindo ? "Ouvindo… pode falar" : "Escreva ou toque no microfone"} onInput=${e => setTxt(e.target.value)} onPaste=${e => { const fs = [...(e.clipboardData?.files || [])]; if (fs.length) { e.preventDefault(); anexar(fs); } }}
           onKeyDown=${e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(); } }}></textarea>

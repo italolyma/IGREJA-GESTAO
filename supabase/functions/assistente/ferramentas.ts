@@ -24,6 +24,7 @@ const TOOLS = [
   { name: "criar_evento", description: "Cria um culto/evento.", parameters: S({ titulo: str("Ex.: Culto de Adoração"), data: str("AAAA-MM-DD"), hora: str("HH:MM"), chegada: str("HH:MM de chegada da equipe (opcional)"), tipo: { type: "string", enum: ["culto", "ensaio", "reuniao", "evento"] } }, ["titulo", "data", "hora"]) },
   { name: "editar_evento", description: "Muda título, data ou hora de início de um culto. Se mudar a hora, os horários das partes andam junto.", parameters: S({ evento_id: str("nome ou data atual do culto"), titulo: str("novo título"), data: str("nova data"), hora: str("nova hora de início HH:MM") }, ["evento_id"]) },
   { name: "anexar_link", description: "Coloca um link (YouTube, Drive...) numa parte do programa.", parameters: S({ evento_id: str("nome ou data do culto"), item_id: str("número ou título da parte"), url: str("o link, igual ao que a pessoa mandou"), titulo: str("nome do vídeo (opcional)") }, ["evento_id", "item_id", "url"]) },
+  { name: "anexar_arquivos", description: "Guarda no programa os arquivos que a pessoa mandou na conversa (áudio, slide, vídeo, PDF), cada um na parte certa. Mande todos numa chamada só.", parameters: S({ evento_id: str("nome ou data do culto"), itens: { type: "array", items: { type: "object", properties: { arquivo: str("número ou nome do arquivo na lista de arquivos da conversa"), parte: str("número ou título da parte; 'geral' se for do culto todo") }, required: ["arquivo", "parte"] } } }, ["evento_id", "itens"]) },
   { name: "adicionar_partes", description: "Adiciona partes ao programa de um evento, na ordem dada. Por padrão vão para o fim; use apos_ordem para inserir no meio.", parameters: S({ evento_id: str("nome ou data do culto. Ex.: Cantata, 2026-12-26, sábado"), partes: { type: "array", items: PARTE }, apos_ordem: int("Inserir depois da parte com esta ordem (0 = no começo)") }, ["evento_id", "partes"]) },
   { name: "editar_parte", description: "Altera campos de uma parte existente (só os informados).", parameters: S({ evento_id: str("nome ou data do culto"), item_id: str("número (ordem) ou título da parte. Ex.: 7 ou SERMÃO"), titulo: str(""), horario: str("HH:MM"), duracao_min: int(""), responsavel: str(""), secao: str(""), observacao: str(""), texto_fala: str(""), midia: str("") }, ["item_id"]) },
   { name: "editar_partes", description: "Altera VÁRIAS partes de uma vez (use sempre esta quando for mais de uma). Mande TODAS as partes que mudam numa única chamada, identificadas pela ordem mostrada em ver_programa.", parameters: S({ evento_id: str("nome ou data do culto. Ex.: Cantata, 2026-12-26, sábado"), alteracoes: { type: "array", items: { type: "object", properties: { ordem: int("ordem da parte em ver_programa"), duracao_min: int("minutos"), horario: str("HH:MM"), titulo: str(""), responsavel: str(""), secao: str(""), observacao: str(""), midia: str("") }, required: ["ordem"] } }, recalcular_horarios: { type: "boolean", description: "true = depois refaz os horários em sequência. Use true sempre que mudar durações." } }, ["evento_id", "alteracoes"]) },
@@ -45,7 +46,7 @@ const TOOLS = [
   { name: "bloquear_dias", description: "Marca dias em que uma pessoa não pode servir.", parameters: S({ nome: str(""), datas: { type: "array", items: { type: "string" }, description: "AAAA-MM-DD" } }, ["nome", "datas"]) },
 ];
 
-type Ctx = { sb: any; acoes: string[]; adm?: any; uid?: string; politica?: Record<string, string>; pendentes?: any[]; lote?: string; chamadas?: any[]; eventoAtual?: string };
+type Ctx = { sb: any; acoes: string[]; adm?: any; uid?: string; politica?: Record<string, string>; pendentes?: any[]; lote?: string; chamadas?: any[]; eventoAtual?: string; arquivos?: { n: number; nome: string; tipo?: string; tamanho: number; dur?: number; texto?: string; posto?: string }[]; envios?: { n: number; nome: string; evento_id: string; item_id: string | null; parte: string }[] };
 const LEITURA = new Set(["listar_eventos", "ver_programa", "ver_escala", "analisar_programa"]);
 const politicaDe = (c: Ctx, nome: string) => (c.politica || {})[nome === "definir_duracoes" ? "editar_partes" : nome] || (LEITURA.has(nome) ? "livre" : "confirmar");
 function resumoDe(nome: string, a: any): string {
@@ -54,6 +55,7 @@ function resumoDe(nome: string, a: any): string {
     case "criar_evento": return `Criar o evento "${a.titulo}" em ${a.data} às ${a.hora}`;
     case "editar_evento": return `Mudar o culto ${a.nome}: ${[a.titulo && "título " + a.titulo, a.data && "dia " + a.data, a.hora && "às " + a.hora].filter(Boolean).join(", ")}`;
     case "anexar_link": return `Pôr o link ${String(a.url).slice(0, 80)} em ${a.nome}`;
+    case "anexar_arquivos": return `Guardar ${n(a.itens)} arquivo(s): ${(a.itens || []).map((x: any) => `${x.nome} em ${x.parte}`).join("; ")}`;
     case "adicionar_partes": return `Adicionar ${n(a.partes)} parte(s): ${(a.partes || []).map((p: any) => p.titulo).slice(0, 12).join(", ")}${n(a.partes) > 12 ? "…" : ""}`;
     case "editar_parte": { const { item_id, nome: np, ...r } = a; return `Alterar ${np || "uma parte"} (${Object.entries(r).map(([k, v]) => k + ": " + v).join("; ").slice(0, 160)})`; }
     case "editar_partes": return `Alterar ${n(a.alteracoes)} parte(s): ${(a.alteracoes || []).map((x: any) => { const { ordem, item_id, nome, ...r } = x; return `${nome || "parte " + ordem} (${Object.entries(r).map(([k, v]) => k === "duracao_min" ? v + " min" : k === "horario" ? "às " + v : k + ": " + v).join(", ")})`; }).join(", ").slice(0, 1500)}${a.recalcular_horarios ? " e refazer os horários em sequência" : ""}`;
@@ -150,6 +152,13 @@ function acharParte(its: any[], v: any): any {
   if (cs.length === 1) return cs[0];
   throw new Error(cs.length ? `Mais de uma parte com "${v}": ${cs.map(i => i.ordem + " " + i.titulo).join("; ")}. Use o número.` : `Não achei a parte "${v}". Partes: ${lst()}`);
 }
+// também acha pelo nome do hino/vídeo que está dentro de uma parte
+async function acharAlvo(c: Ctx, ev: string, v: any): Promise<{ id: string | null; titulo: string }> {
+  if (v === undefined || v === null || /^(GERAL|CULTO|TODO|NENHUMA)/.test(semAcento(String(v)))) return { id: null, titulo: "arquivos gerais" };
+  const t = await chk(c.sb.from("programa_itens").select("*").eq("evento_id", ev).order("ordem"));
+  try { return acharParte(t.filter((i: any) => !i.pai_id), v); }
+  catch (e) { try { return acharParte(t.filter((i: any) => i.pai_id && i.titulo).map((i: any) => ({ ...i, ordem: -1 })), v); } catch { throw e; } }
+}
 function acharNome(l: any[], v: any, oque: string, livre = false): any {
   const t = semAcento(String(v ?? "")), ps = palavras(t); let cs = l.filter(x => semAcento(x.nome) === t);
   if (!cs.length && ps.length) cs = l.filter(x => { const y = palavras(x.nome); return ps.every(w => y.some(z => z.startsWith(w))); });
@@ -203,6 +212,18 @@ async function preparar(c: Ctx, nome: string, bruto: any): Promise<{ nome: strin
       const j = mesmo.find((e: any) => semAcento(e.titulo) === semAcento(a.titulo)); if (j) throw new Error(`Já existe: ${quandoEv(j)}. Use este culto em vez de criar outro.`); return ok(a); }
     case "editar_evento": { const e = await ev(); if (!e) throw new Error("Este culto ainda não foi criado."); const o: any = { evento_id: e.id, nome: quandoEv(e) }; if (a.titulo && a.titulo !== e.titulo) o.titulo = a.titulo; if (a.data) { const d = lerData(a.data); if (d !== local(e.inicio).slice(0, 10)) o.data = d; } if (a.hora) { const h = lerHora(a.hora); if (h !== local(e.inicio).slice(11, 16)) o.hora = h; } if (Object.keys(o).length < 3) throw new Error("Nada muda com esses dados. Diga o novo título, data ou hora."); return ok(o); }
     case "anexar_link": { const p = await parte(); let u: URL; try { u = new URL(String(a.url).trim()); } catch { throw new Error("Link inválido. Copie o link completo, começando com https://"); } if (!/^https?:$/.test(u.protocol)) throw new Error("Link inválido"); return ok({ evento_id: a.evento_id, item_id: p.id, nome: p.titulo, url: u.href, titulo: a.titulo || u.href.replace(/^https?:\/\/(www\.)?/, "").slice(0, 80) }); }
+    case "anexar_arquivos": {
+      const arq = c.arquivos || []; if (!arq.length) throw new Error("Nenhum arquivo foi mandado nesta conversa. Peça para a pessoa mandar pelo clipe.");
+      const e = await ev(), its = lista(a.itens ?? a.arquivos); if (!its.length) throw new Error("Diga cada arquivo e a parte.");
+      const vem = c.pendentes?.some(p => /adicionar_partes|copiar_programa/.test(p.ferramenta) && (p.args.evento_id ?? p.args.para_evento) === a.evento_id); // partes que ainda vão ser criadas neste lote
+      const out = []; for (const x of its) {
+        const q = semAcento(String(x.arquivo ?? x.nome ?? "")), num = q.match(/^(?:ARQUIVO\s*)?(\d+)$/), f = arq.filter(z => semAcento(z.nome) === q), g = f.length ? f : arq.filter(z => q.length > 2 && semAcento(z.nome).includes(q));
+        const z = f.length === 1 ? f[0] : num ? arq.find(z => z.n === +num[1]) : g.length === 1 ? g[0] : null; if (!z) throw new Error(`Não achei o arquivo "${x.arquivo}". Arquivos: ${arq.map(z => z.n + " " + z.nome).join("; ")}`);
+        let p: any = null; if (e) try { p = await acharAlvo(c, e.id, x.parte); } catch (er) { if (!vem) throw er; }
+        out.push({ n: z.n, nome: z.nome, item_id: p ? p.id : undefined, parte: p ? p.titulo : String(x.parte) });
+      }
+      return ok({ evento_id: a.evento_id, itens: out });
+    }
     case "adicionar_partes": await ev(); a.partes = lista(a.partes).map(lerParte); if (!a.partes.length || a.partes.some((p: any) => !p.titulo)) throw new Error("Toda parte precisa de título."); return ok(a);
     case "editar_parte": { const p = await parte(); const { evento_id: _e, ...x } = lerParte(a); if (Object.keys(x).length < 2) throw new Error("Diga o que mudar na parte."); return ok({ ...x, nome: p.titulo }); }
     case "remover_parte": { const p = await parte(); return ok({ item_id: p.id, nome: p.titulo }); }
@@ -278,6 +299,7 @@ async function chamar(c: Ctx, nome: string, bruto: any): Promise<unknown> {
   if (nome === "criar_evento") out.evento_id = `$p${ordem}.evento_id`;
   if (nome === "cadastrar_voluntario") out.id = `$p${ordem}.id`;
   if (nome === "editar_partes") { const its = await partesDe(c, args.evento_id); const f = its.slice(0, -1).filter((i: any) => i.duracao_min == null && !c.pendentes!.some(x => x.ferramenta === "editar_partes" && x.args.alteracoes.some((y: any) => y.item_id === i.id && y.duracao_min !== undefined))); if (f.length) out.atencao = `Continuam SEM duração: ${f.map((i: any) => i.ordem + " " + i.titulo).join(", ")}. Se o pedido era para todas, prepare estas também.`; }
+  if (nome === "anexar_arquivos") { const f = c.arquivos!.filter(x => !x.posto && !c.pendentes!.some(p => p.ferramenta === "anexar_arquivos" && p.args.itens.some((y: any) => y.n === x.n))); if (f.length) out.atencao = `Arquivos ainda sem lugar: ${f.map(x => x.n + " " + x.nome).join(", ")}. Coloque também ou pergunte de quem são (não precisa anexar o arquivo que era só a programação).`; }
   out.aviso = "Preparado, ainda NÃO feito: a pessoa vai tocar em Confirmar. Se faltar algo do pedido, chame a próxima ferramenta; senão, diga em uma frase o que preparou.";
   return out;
 }
@@ -341,6 +363,10 @@ async function executar(c: Ctx, nome: string, a: any): Promise<unknown> {
       c.acoes.push(`Mudou o culto ${a.titulo || e.titulo}`); return { ok: true };
     }
     case "anexar_link": { await chk(sb.from("anexos").insert({ evento_id: a.evento_id, item_id: a.item_id, tipo: "link", titulo: a.titulo, url: a.url })); c.acoes.push(`Pôs o link em ${a.nome}`); return { ok: true }; }
+    case "anexar_arquivos": { // quem envia o arquivo é o aparelho da pessoa, depois de confirmar; aqui só sai o destino de cada um
+      const e = await evento(c, a.evento_id); const l = []; for (const x of a.itens) { const p = x.item_id !== undefined ? { id: x.item_id, titulo: x.parte } : await acharAlvo(c, e.id, x.parte); l.push({ n: x.n, nome: x.nome, evento_id: e.id, item_id: p.id, parte: p.titulo }); }
+      (c.envios ??= []).push(...l); return { arquivos: l.length };
+    }
     case "adicionar_partes": {
       const e = await evento(c, a.evento_id);
       const atuais = await chk(sb.from("programa_itens").select("id,ordem").eq("evento_id", e.id).is("pai_id", null).order("ordem"));
