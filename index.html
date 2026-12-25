@@ -1095,7 +1095,7 @@ function Main({ uid }) {
     ${ev && html`<${EventoDetalhe} ev=${ev} onClose=${() => setEventoAberto(null)} />`}
     ${pEv && html`<${PainelMidia} ev=${pEv} onClose=${() => { setPainelEv(null); if (tab === "painel") go("inicio"); }} />`}
     ${printEv && ctx.eventos.find(e => e.id === printEv) && html`<${PrintView} ev=${ctx.eventos.find(e => e.id === printEv)} onClose=${() => setPrintEv(null)} />`}
-    ${!pEv && !printEv && !window.iasdDispositivo && html`<${Assistente} />`}
+    ${!pEv && !printEv && !window.iasdDispositivo && html`<${Assistente} evento=${eventoAberto || printEv} />`}
     <${Toast} msg=${toast} />
   </${Ctx.Provider}>`;
 }
@@ -3133,12 +3133,35 @@ const fnIA = async body => { const { data, error } = await sb.functions.invoke("
   if (error) { let m = error.message; try { const j = await error.context.json(); if (j && j.erro) m = j.erro; } catch (e) {} throw new Error(m); }
   if (data && data.erro) throw new Error(data.erro); return data; };
 const IA_FERR = [
-  ["Consultar", [["listar_eventos", "Ver a lista de cultos"], ["ver_programa", "Ver o programa de um culto"], ["ver_escala", "Ver a escala do mês"]]],
-  ["Programação", [["criar_evento", "Criar culto/evento"], ["adicionar_partes", "Adicionar partes"], ["editar_parte", "Alterar parte"], ["editar_partes", "Alterar várias partes"], ["recalcular_horarios", "Refazer horários em sequência"], ["mover_parte", "Mudar parte de posição"], ["adicionar_subitens", "Pôr hinos/vídeos nas partes"], ["ajustar_horarios", "Mudar horários em bloco"], ["definir_equipe", "Equipe do dia"]]],
+  ["Consultar", [["listar_eventos", "Ver a lista de cultos"], ["ver_programa", "Ver o programa de um culto"], ["ver_escala", "Ver a escala do mês"], ["analisar_programa", "Conferir um programa"]]],
+  ["Programação", [["criar_evento", "Criar culto/evento"], ["editar_evento", "Mudar título, data ou hora do culto"], ["copiar_programa", "Montar copiando de outro culto"], ["adicionar_partes", "Adicionar partes"], ["anexar_link", "Pôr link numa parte"], ["editar_parte", "Alterar parte"], ["editar_partes", "Alterar várias partes"], ["recalcular_horarios", "Refazer horários em sequência"], ["mover_parte", "Mudar parte de posição"], ["adicionar_subitens", "Pôr hinos/vídeos nas partes"], ["ajustar_horarios", "Mudar horários em bloco"], ["definir_equipe", "Equipe do dia"]]],
   ["Apagar", [["remover_parte", "Remover parte"], ["remover_subitem", "Tirar hino/vídeo"]]],
   ["Escala", [["escalar", "Escalar pessoa"], ["tirar_da_escala", "Tirar da escala"], ["preencher_escala", "Preencher automático"], ["cadastrar_voluntario", "Cadastrar quem serve"], ["bloquear_dias", "Bloquear dias de alguém"]]],
 ];
-const IA_LEIT = ["listar_eventos", "ver_programa", "ver_escala"];
+const IA_LEIT = ["listar_eventos", "ver_programa", "ver_escala", "analisar_programa"];
+// prova: pedidos reais num banco de mentira, para saber se o modelo dá conta antes de usar no culto
+function ProvaIA({ modelo, lista }) {
+  const [res, setRes] = useState([]); const [rod, setRod] = useState(false); const [m, setM] = useState(""); const [quem, setQuem] = useState(""); const parar = useRef(false);
+  useEffect(() => () => { parar.current = true; }, []);
+  async function rodar() {
+    parar.current = false; setRod(true); setRes([]); setQuem(m || modelo); let total = 1;
+    for (let n = 0; n < total && !parar.current; n++) {
+      let r; try { r = await fnIA({ acao: "prova", n, modelo: m || undefined }); total = r.total; } catch (e) { r = { n, pedido: "Pedido " + (n + 1), passou: false, erro: e.message }; if (n === 0) total = 0; }
+      if (parar.current) break; setRes(l => [...l, r]);
+      if (r.erro && /quota|cota|exhausted|rate|429/i.test(r.erro)) break;
+    }
+    setRod(false);
+  }
+  const ok = res.filter(x => x.passou).length, tot = (res[0] && res[0].total) || res.length;
+  return html`<div style="margin-top:16px;border-top:1px solid var(--borda);padding-top:12px"><b>Prova do modelo</b>
+    <div class="mut" style="margin:4px 0 8px">Faz pedidos de verdade num programa de mentira e confere o resultado. Não mexe em nada da igreja. Leva alguns minutos e gasta a cota do provedor.</div>
+    <div class="row" style="gap:8px">${lista && html`<select value=${m} disabled=${rod} onChange=${e => setM(e.target.value)}><option value="">Modelo em uso (${modelo})</option>${lista.map(x => html`<option key=${x.id} value=${x.id}>${x.nome}</option>`)}</select>`}
+      <button type="button" class="btn sec" style="white-space:nowrap" onClick=${() => rod ? (parar.current = true, setRod(false)) : rodar()}>${rod ? "Parar" : "Fazer a prova"}</button></div>
+    ${res.length > 0 && html`<div style="margin:10px 0 4px;font-weight:700" role="status">${quem}: ${ok} de ${rod ? res.length + " até agora" : tot + (res.length < tot ? " (parou antes do fim)" : ok === tot ? ". Pode usar." : ok >= tot * .75 ? ". Dá para usar, mas confira a lista antes de confirmar." : ". Este modelo erra muito para este uso.")}</div>`}
+    ${rod && res.length === 0 && html`<div class="mut" style="margin-top:8px">Fazendo o primeiro pedido…</div>`}
+    ${res.map(x => html`<details key=${x.n} style="padding:7px 0;border-top:1px solid var(--borda);font-size:14px"><summary style="cursor:pointer"><b style=${"color:" + (x.passou ? "var(--ok)" : "var(--err)")}>${x.passou ? "Certo" : "Errado"}</b> · ${x.pedido}</summary>
+      <div class="mut" style="padding:6px 0 0 14px">${x.erro ? "Erro: " + x.erro : html`${(x.preparou || []).map((p, i) => html`<div key=${i}>Preparou: ${p}</div>`)}${(x.falhas || []).map((p, i) => html`<div key=${"f" + i}>Falhou: ${p}</div>`)}<div>Respondeu: ${x.resposta}</div>`}</div></details>`)}</div>`;
+}
 function RegrasIA() {
   const a = useApp();
   const [cfg, setCfg] = useState(null); const [log, setLog] = useState(null);
@@ -3204,6 +3227,9 @@ function ConfigIA() {
   async function testar() { setBusy("Testando…"); setTeste(""); try { const r = await fnIA({ acao: "testar" }); setTeste("✓ Funcionando (" + r.modelo + ")"); } catch (e) { setTeste("⚠ " + e.message); } setBusy(""); }
   async function remover() { if (!confirm("Apagar a chave da IA? O assistente para de funcionar.")) return; const { error } = await sb.rpc("ia_remover"); if (error) return a.notify(error.message, true); setTeste(""); carregar(); }
   const P = IA_PROV[f.provedor];
+  const [reserva, setReserva] = useState("");
+  useEffect(() => { sb.from("config_ia").select("modelo_reserva").eq("id", 1).maybeSingle().then(({ data }) => setReserva((data && data.modelo_reserva) || "")); }, []);
+  async function salvarReserva(v) { setReserva(v); const { error } = await sb.from("config_ia").update({ modelo_reserva: v || null }).eq("id", 1); if (error) a.notify(error.message, true); else a.notify("Modelo reserva salvo"); }
   return html`<div class="card"><h3>Inteligência artificial</h3>
     ${st && (st.configurado ? html`<div class="row between" style="margin-bottom:8px"><span>✓ <b>${IA_PROV[st.provedor]?.nome || st.provedor}</b> · chave ••••${st.final}</span><button class="lnk del" onClick=${remover}>apagar chave</button></div>`
       : html`<div class="mut" style="margin-bottom:8px">Ainda sem chave. Com ela, os líderes ganham o assistente que monta programação e escala.</div>`)}
@@ -3224,7 +3250,11 @@ function ConfigIA() {
       <div class="row" style="gap:8px;margin-top:12px"><button class="btn" disabled=${!!busy}>${busy === "Salvando…" ? busy : "Salvar"}</button>
         ${st?.configurado && html`<button type="button" class="btn sec" disabled=${!!busy} onClick=${testar}>${busy === "Testando…" ? busy : "Testar"}</button>`}</div>
       ${teste && html`<div style="margin-top:8px;font-weight:600;color:${teste[0] === "⚠" ? "var(--err)" : "var(--ok)"}">${teste}</div>`}
-    </form></div>`;
+    </form>
+    ${st?.configurado && mods.lista && st.provedor === f.provedor && html`<label style="margin-top:14px">Modelo reserva <span class="opc">(entra sozinho quando o principal falha ou fica sem cota)</span></label>
+      <select value=${reserva} onChange=${e => salvarReserva(e.target.value)}><option value="">Nenhum</option>${reserva && !mods.lista.some(m => m.id === reserva) && html`<option value=${reserva}>${reserva}</option>`}${mods.lista.map(m => html`<option key=${m.id} value=${m.id}>${m.nome}</option>`)}</select>`}
+    ${st?.configurado && html`<${ProvaIA} modelo=${st.modelo || P.modelo} lista=${st.provedor === f.provedor ? mods.lista : null} />`}
+    </div>`;
 }
 const lerBase64 = file => new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = erro; r.readAsDataURL(file); });
 // ícones de linha (traço único), no lugar de emojis
@@ -3254,7 +3284,8 @@ function historicoIA(lista) {
   }
   return out;
 }
-function Assistente() {
+const TELAS_IA = { inicio: "Início", agenda: "Agenda", patrimonio: "Patrimônio", pessoas: "Escala", perfil: "Perfil" };
+function Assistente({ evento }) {
   const a = useApp();
   const [aberto, setAberto] = useState(false);
   const [msgs, setMsgs] = useState(() => { try { return JSON.parse(sessionStorage.getItem("iaMsgs") || "[]"); } catch (e) { return []; } });
@@ -3281,7 +3312,7 @@ function Assistente() {
     try {
       const arquivos = await Promise.all(anex.map(async x => ({ nome: x.nome, tipo: x.tipo, base64: await lerBase64(x.file) })));
       if (!extras) setArqs([]);
-      const r = await fnIA({ mensagens: historicoIA(lista), arquivos, conversa_id: convId, tela: location.hash.slice(1, 40) });
+      const r = await fnIA({ mensagens: historicoIA(lista), arquivos, conversa_id: convId, evento, tela: TELAS_IA[location.hash.slice(1)] || location.hash.slice(1, 40) });
       setMsgs(m => [...m, { role: "assistant", text: r.texto || "(sem resposta)", acoes: r.acoes, pend: r.pendentes, logId: r.id }]);
       if (falar || conversaRef.current) dizer(r.texto || "", r.pendentes);
       if (r.acoes && r.acoes.length) a.load();
@@ -3332,7 +3363,7 @@ function Assistente() {
     try {
       const r = await fnIA({ acao, lote: m.pend.lote });
       setMsgs(l => l.map((x, i) => i === k ? { ...x, pend: { ...x.pend, estado: acao === "confirmar" ? "feito" : "cancelado", falhas: r.falhas } } : x)
-        .concat(acao === "confirmar" ? [{ role: "assistant", text: (r.acoes || []).length ? "Pronto! " + r.acoes.join("; ") + "." : "Nada foi alterado.", acoes: [], registro: true }] : []));
+        .concat(acao === "confirmar" ? [{ role: "assistant", text: (r.acoes || []).length ? "Pronto! " + r.acoes.join("; ") + "." + (r.falta && r.falta.length ? "\n\nConferi o programa e ainda falta: " + r.falta.join(". ") + "." : "") : "Nada foi alterado.", acoes: [], registro: true }] : []));
       if (acao === "confirmar") a.load();
     } catch (e) { setMsgs(l => [...l, { role: "assistant", text: "⚠ " + e.message, erro: true }]); }
     setBusy(false);
