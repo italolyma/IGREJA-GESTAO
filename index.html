@@ -585,6 +585,7 @@ table.esc .ezp{font-size:13px;white-space:nowrap;min-height:32px;max-width:none}
 .ib.iaon{background:#1b2a4a!important;color:#fff!important}
 .iasend{width:40px;height:40px;flex:none;border:0;border-radius:50%;background:#1b2a4a;color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}.iasend:disabled{opacity:.5}
 .iafab svg{color:#f3d27a}
+.iasolta{position:absolute;inset:8px;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:rgba(255,255,255,.95);border:2px dashed #1b2a4a;border-radius:12px;color:#1b2a4a;pointer-events:none}.iasolta span{font-size:13px;opacity:.75}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
@@ -3404,6 +3405,15 @@ function Assistente({ evento }) {
     } catch (e) { setMsgs(l => [...l, { role: "assistant", text: "⚠ " + e.message, erro: true }]); }
     setBusy(false);
   }
+  // arrastar do computador: com o chat aberto, vale soltar em qualquer lugar da página
+  const [arrasta, setArrasta] = useState(false); const soltaRef = useRef(); soltaRef.current = fs => { if (aberto && fs.length) anexar(fs); };
+  useEffect(() => {
+    let t; const meu = e => [...(e.dataTransfer?.types || [])].includes("Files") && !e.target.closest?.("input[type=file]");
+    const sobre = e => { if (!meu(e)) return; e.preventDefault(); setArrasta(true); clearTimeout(t); t = setTimeout(() => setArrasta(false), 400); };
+    const solta = e => { if (!meu(e)) return; e.preventDefault(); clearTimeout(t); setArrasta(false); soltaRef.current([...e.dataTransfer.files]); };
+    window.addEventListener("dragover", sobre); window.addEventListener("drop", solta);
+    return () => { clearTimeout(t); window.removeEventListener("dragover", sobre); window.removeEventListener("drop", solta); };
+  }, []);
   function anexar(fs) {
     const ok = [...fs].filter(f => f.size <= LIM_R2 && f.size > 0);
     if (ok.length < fs.length) a.notify("Arquivo vazio ou maior que 150 MB não entra", true);
@@ -3414,11 +3424,12 @@ function Assistente({ evento }) {
   return html`
     ${!aberto && html`<button class="iafab" onClick=${() => setAberto(true)} title="Assistente de IA"><${Ico} n="brilho" s=${18} /><span>Assistente</span></button>`}
     ${aberto && html`<div class="iap">
+      ${arrasta && html`<div class="iasolta"><${Ico} n="clipe" s=${28} /><b>Solte os arquivos aqui</b><span>PDF, Word, slide, áudio, vídeo ou foto</span></div>`}
       <div class="iah"><b class="row" style="gap:6px;align-items:center"><${Ico} n="brilho" s=${18} /> Assistente</b><span class="row" style="gap:4px;align-items:center">
         <button class=${"ib" + (conversa ? " iaon" : "")} title="Conversa por voz (fala e ouve, sem tocar na tela)" onClick=${alternaConversa}><${Ico} n="conversa" /></button>
         <button class="ib" title=${falar ? "Parar de ler as respostas" : "Ler as respostas em voz alta"} onClick=${alternaFalar}><${Ico} n=${falar ? "somOn" : "somOff"} /></button>${msgs.length > 0 && html`<button class="lnk" onClick=${() => { setMsgs([]); todosRef.current = []; setConvId(crypto.randomUUID()); }}>nova conversa</button>`}<button class="ib" title="Fechar" onClick=${() => setAberto(false)}><${Ico} n="fechar" /></button></span></div>
-      <div class="iam" onDragOver=${e => e.preventDefault()} onDrop=${e => { e.preventDefault(); anexar(e.dataTransfer.files); }}>
-        ${msgs.length === 0 && html`<div class="mut" style="padding:6px 2px">Peça em linguagem normal — eu monto programação, escala e analiso o culto. Pelo clipe você manda a programação em PDF, Word ou print e eu monto o culto. Também dá para mandar vários áudios, slides e vídeos de uma vez, e eu coloco cada um na parte certa.
+      <div class="iam">
+        ${msgs.length === 0 && html`<div class="mut" style="padding:6px 2px">Peça em linguagem normal — eu monto programação, escala e analiso o culto. Pelo clipe, ou arrastando do computador, você manda a programação em PDF, Word ou print e eu monto o culto. Também dá para mandar vários áudios, slides e vídeos de uma vez, e eu coloco cada um na parte certa.
           <div class="iasug">${sugest.map(s => html`<button key=${s} onClick=${() => enviar(s)}>${s}</button>`)}</div></div>`}
         ${msgs.map((m, k) => html`<div key=${k} class=${"iab " + m.role + (m.erro ? " erro" : "")}>
           ${m.arqs && m.arqs.length > 0 && html`<div class="iaarq"><${Ico} n="clipe" s=${12} /> ${m.arqs.join(", ")}</div>`}
