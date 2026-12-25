@@ -3134,7 +3134,7 @@ const fnIA = async body => { const { data, error } = await sb.functions.invoke("
   if (data && data.erro) throw new Error(data.erro); return data; };
 const IA_FERR = [
   ["Consultar", [["listar_eventos", "Ver a lista de cultos"], ["ver_programa", "Ver o programa de um culto"], ["ver_escala", "Ver a escala do mês"]]],
-  ["Programação", [["criar_evento", "Criar culto/evento"], ["adicionar_partes", "Adicionar partes"], ["editar_parte", "Alterar parte"], ["adicionar_subitens", "Pôr hinos/vídeos nas partes"], ["ajustar_horarios", "Mudar horários em bloco"], ["definir_equipe", "Equipe do dia"]]],
+  ["Programação", [["criar_evento", "Criar culto/evento"], ["adicionar_partes", "Adicionar partes"], ["editar_parte", "Alterar parte"], ["editar_partes", "Alterar várias partes"], ["recalcular_horarios", "Refazer horários em sequência"], ["mover_parte", "Mudar parte de posição"], ["adicionar_subitens", "Pôr hinos/vídeos nas partes"], ["ajustar_horarios", "Mudar horários em bloco"], ["definir_equipe", "Equipe do dia"]]],
   ["Apagar", [["remover_parte", "Remover parte"], ["remover_subitem", "Tirar hino/vídeo"]]],
   ["Escala", [["escalar", "Escalar pessoa"], ["tirar_da_escala", "Tirar da escala"], ["preencher_escala", "Preencher automático"], ["cadastrar_voluntario", "Cadastrar quem serve"], ["bloquear_dias", "Bloquear dias de alguém"]]],
 ];
@@ -3242,6 +3242,18 @@ const ICO = {
 };
 const Ico = ({ n, s = 20 }) => html`<svg width=${s} height=${s} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n].split(" M").map((d, i) => html`<path key=${i} d=${(i ? "M" : "") + d} />`)}</svg>`;
 
+// o resultado dos botões vai como registro do sistema, não como fala da IA (senão ela imita e "faz de conta" que fez)
+function historicoIA(lista) {
+  const out = []; let reg = [];
+  for (const m of lista) {
+    if (m.erro) continue;
+    if (m.registro) { reg.push("A pessoa confirmou. Feito de verdade: " + m.text.replace(/^Pronto! /, "").slice(0, 1500)); continue; }
+    if (m.role === "user") { out.push({ role: "user", text: (reg.length ? "[Registro do sistema] " + reg.join(" ") + "\n\n" : "") + m.text }); reg = []; continue; }
+    out.push({ role: "assistant", text: m.text });
+    if (m.pend) { if (!m.pend.estado) reg.push("As ações preparadas ainda NÃO foram confirmadas."); else if (m.pend.estado === "cancelado") reg.push("A pessoa cancelou as ações preparadas; nada mudou."); if (m.pend.falhas && m.pend.falhas.length) reg.push("Falharam: " + m.pend.falhas.join("; ")); }
+  }
+  return out;
+}
 function Assistente() {
   const a = useApp();
   const [aberto, setAberto] = useState(false);
@@ -3258,12 +3270,18 @@ function Assistente() {
   async function enviar(texto, extras) {
     const anex = extras || arqs;
     const t = (texto ?? txt).trim(); if ((!t && !anex.length) || busy) return;
+    // respondeu "sim/confirmar" com uma lista esperando: é o mesmo que tocar no botão
+    const esp = msgs.length - 1 - [...msgs].reverse().findIndex(m => m.role === "assistant"), ult = msgs[esp];
+    if (!anex.length && ult && ult.pend && !ult.pend.estado) {
+      if (/^(sim|ok|confirm(ar|a|o|ado)|pode( fazer| confirmar| sim)?|isso( mesmo)?|fa[çc]a|faz)[\s.!]*$/i.test(t)) { setTxt(""); setMsgs(l => [...l, { role: "user", text: t }]); return decidir(esp, "confirmar"); }
+      if (/^(n[ãa]o|cancela(r)?)[\s.!]*$/i.test(t)) { setTxt(""); setMsgs(l => [...l, { role: "user", text: t }]); return decidir(esp, "cancelar"); }
+    }
     const nova = { role: "user", text: t || "Monte a programação a partir deste arquivo.", arqs: anex.map(x => x.nome) };
     const lista = [...msgs, nova]; setMsgs(lista); setTxt(""); setBusy(true);
     try {
       const arquivos = await Promise.all(anex.map(async x => ({ nome: x.nome, tipo: x.tipo, base64: await lerBase64(x.file) })));
       if (!extras) setArqs([]);
-      const r = await fnIA({ mensagens: lista.map(m => ({ role: m.role, text: m.text })), arquivos, conversa_id: convId, tela: location.hash.slice(1, 40) });
+      const r = await fnIA({ mensagens: historicoIA(lista), arquivos, conversa_id: convId, tela: location.hash.slice(1, 40) });
       setMsgs(m => [...m, { role: "assistant", text: r.texto || "(sem resposta)", acoes: r.acoes, pend: r.pendentes, logId: r.id }]);
       if (falar || conversaRef.current) dizer(r.texto || "", r.pendentes);
       if (r.acoes && r.acoes.length) a.load();
@@ -3314,7 +3332,7 @@ function Assistente() {
     try {
       const r = await fnIA({ acao, lote: m.pend.lote });
       setMsgs(l => l.map((x, i) => i === k ? { ...x, pend: { ...x.pend, estado: acao === "confirmar" ? "feito" : "cancelado", falhas: r.falhas } } : x)
-        .concat(acao === "confirmar" ? [{ role: "assistant", text: (r.acoes || []).length ? "Pronto! " + r.acoes.join("; ") + "." : "Nada foi alterado.", acoes: [] }] : []));
+        .concat(acao === "confirmar" ? [{ role: "assistant", text: (r.acoes || []).length ? "Pronto! " + r.acoes.join("; ") + "." : "Nada foi alterado.", acoes: [], registro: true }] : []));
       if (acao === "confirmar") a.load();
     } catch (e) { setMsgs(l => [...l, { role: "assistant", text: "⚠ " + e.message, erro: true }]); }
     setBusy(false);

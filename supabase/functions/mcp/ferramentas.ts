@@ -22,10 +22,13 @@ const TOOLS = [
   { name: "criar_evento", description: "Cria um culto/evento.", parameters: S({ titulo: str("Ex.: Culto de Adoração"), data: str("AAAA-MM-DD"), hora: str("HH:MM"), chegada: str("HH:MM de chegada da equipe (opcional)"), tipo: { type: "string", enum: ["culto", "ensaio", "reuniao", "evento"] } }, ["titulo", "data", "hora"]) },
   { name: "adicionar_partes", description: "Adiciona partes ao programa de um evento, na ordem dada. Por padrão vão para o fim; use apos_ordem para inserir no meio.", parameters: S({ evento_id: str("id do evento"), partes: { type: "array", items: PARTE }, apos_ordem: int("Inserir depois da parte com esta ordem (0 = no começo)") }, ["evento_id", "partes"]) },
   { name: "editar_parte", description: "Altera campos de uma parte existente (só os informados).", parameters: S({ item_id: str("id da parte"), titulo: str(""), horario: str("HH:MM"), duracao_min: int(""), responsavel: str(""), secao: str(""), observacao: str(""), texto_fala: str(""), midia: str("") }, ["item_id"]) },
+  { name: "editar_partes", description: "Altera VÁRIAS partes de uma vez (use sempre esta quando for mais de uma). Mande TODAS as partes que mudam numa única chamada, identificadas pela ordem mostrada em ver_programa.", parameters: S({ evento_id: str("id do evento"), alteracoes: { type: "array", items: { type: "object", properties: { ordem: int("ordem da parte em ver_programa"), duracao_min: int("minutos"), horario: str("HH:MM"), titulo: str(""), responsavel: str(""), secao: str(""), observacao: str(""), midia: str("") }, required: ["ordem"] } }, recalcular_horarios: { type: "boolean", description: "true = depois refaz os horários em sequência. Use true sempre que mudar durações." } }, ["evento_id", "alteracoes"]) },
+  { name: "recalcular_horarios", description: "Refaz os horários em sequência: cada parte começa quando a anterior termina (horário + duração). É a ferramenta certa para horários embolados, errados ou em branco.", parameters: S({ evento_id: str("id do evento"), a_partir_da_ordem: int("padrão 1; partes antes dela não mudam"), inicio: str("HH:MM da primeira parte recalculada (opcional; padrão: o horário que ela já tem ou o início do evento)") }, ["evento_id"]) },
+  { name: "mover_parte", description: "Muda uma parte de posição no programa. Depois use recalcular_horarios.", parameters: S({ evento_id: str("id do evento"), ordem: int("ordem atual da parte"), depois_da_ordem: int("vai ficar logo depois da parte com esta ordem; 0 = no começo") }, ["evento_id", "ordem", "depois_da_ordem"]) },
   { name: "remover_parte", description: "Remove uma parte (e o que está dentro dela).", parameters: S({ item_id: str("id da parte") }, ["item_id"]) },
   { name: "adicionar_subitens", description: "Coloca hinos/músicas/vídeos dentro de uma parte.", parameters: S({ item_id: str("id da parte"), subitens: { type: "array", items: SUB } }, ["item_id", "subitens"]) },
   { name: "remover_subitem", description: "Tira um hino/música/vídeo de dentro de uma parte.", parameters: S({ subitem_id: str("id do subitem") }, ["subitem_id"]) },
-  { name: "ajustar_horarios", description: "Soma (ou subtrai) minutos nos horários das partes a partir de uma ordem.", parameters: S({ evento_id: str(""), minutos: int("positivo atrasa, negativo adianta"), a_partir_da_ordem: int("padrão 1") }, ["evento_id", "minutos"]) },
+  { name: "ajustar_horarios", description: "Só para atrasar ou adiantar: soma (ou subtrai) os mesmos minutos em todos os horários a partir de uma ordem. Não serve para arrumar horários embolados (use recalcular_horarios).", parameters: S({ evento_id: str(""), minutos: int("positivo atrasa, negativo adianta"), a_partir_da_ordem: int("padrão 1") }, ["evento_id", "minutos"]) },
   { name: "definir_equipe", description: "Define a equipe do dia (funções e nomes que saem no rodapé do PDF).", parameters: S({ evento_id: str(""), equipe: { type: "array", items: { type: "object", properties: { funcao: str("Ex.: SOM, MÍDIA, ANCIÃO DO SÁBADO"), nome: str("") }, required: ["funcao", "nome"] } }, substituir_tudo: { type: "boolean", description: "true apaga a equipe atual antes" } }, ["evento_id", "equipe"]) },
   { name: "ver_escala", description: "Mostra a escala de um mês: funções, cultos, quem está em cada função, bloqueios e quem pode fazer cada função.", parameters: S({ mes: str("AAAA-MM") }, ["mes"]) },
   { name: "escalar", description: "Põe uma pessoa numa função de um culto na escala.", parameters: S({ evento_id: str(""), funcao: str("nome da função"), nome: str("nome da pessoa") }, ["evento_id", "funcao", "nome"]) },
@@ -43,8 +46,11 @@ function resumoDe(nome: string, a: any): string {
   switch (nome) {
     case "criar_evento": return `Criar o evento "${a.titulo}" em ${a.data} às ${a.hora}`;
     case "adicionar_partes": return `Adicionar ${n(a.partes)} parte(s): ${(a.partes || []).map((p: any) => p.titulo).slice(0, 12).join(", ")}${n(a.partes) > 12 ? "…" : ""}`;
-    case "editar_parte": { const { item_id, ...r } = a; return `Alterar uma parte (${Object.entries(r).map(([k, v]) => k + ": " + v).join("; ").slice(0, 160)})`; }
-    case "remover_parte": return "Remover uma parte do programa";
+    case "editar_parte": { const { item_id, nome: np, ...r } = a; return `Alterar ${np || "uma parte"} (${Object.entries(r).map(([k, v]) => k + ": " + v).join("; ").slice(0, 160)})`; }
+    case "editar_partes": return `Alterar ${n(a.alteracoes)} parte(s): ${(a.alteracoes || []).map((x: any) => { const { ordem, item_id, nome, ...r } = x; return `${nome || "parte " + ordem} (${Object.entries(r).map(([k, v]) => k === "duracao_min" ? v + " min" : k === "horario" ? "às " + v : k + ": " + v).join(", ")})`; }).join(", ").slice(0, 1500)}${a.recalcular_horarios ? " e refazer os horários em sequência" : ""}`;
+    case "recalcular_horarios": return `Refazer os horários em sequência${a.a_partir_da_ordem > 1 ? " a partir da parte " + a.a_partir_da_ordem : ""}${a.inicio ? ", começando às " + a.inicio : ""}`;
+    case "mover_parte": return `Mover ${a.nome || "a parte " + a.ordem} para ${a.depois_nome ? "depois de " + a.depois_nome : "o começo"}`;
+    case "remover_parte": return `Remover a parte ${a.nome || ""}`.trim();
     case "adicionar_subitens": return `Colocar dentro da parte: ${(a.subitens || []).map((x: any) => x.titulo).join(", ")}`;
     case "remover_subitem": return "Tirar um hino/música/vídeo de uma parte";
     case "ajustar_horarios": return `${a.minutos > 0 ? "Atrasar" : "Adiantar"} os horários em ${Math.abs(a.minutos)} min${a.a_partir_da_ordem ? " a partir da parte " + a.a_partir_da_ordem : ""}`;
@@ -64,12 +70,40 @@ function substituir(v: any, res: Record<number, any>): any {
   if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, substituir(x, res)]));
   return v;
 }
+// confere na hora se as partes existem e troca a ordem pelo id: mover ou incluir no mesmo lote não confunde,
+// e a lista de confirmação mostra o nome de cada parte
+async function preparar(c: Ctx, nome: string, a: any): Promise<any> {
+  if (typeof a.evento_id === "string" && a.evento_id.startsWith("$p")) return a;
+  if (nome === "editar_parte" || nome === "remover_parte") { const p = await chk(c.sb.from("programa_itens").select("titulo").eq("id", a.item_id).maybeSingle()); if (!p) throw new Error("Parte não encontrada. Use ver_programa para pegar o id certo."); return { ...a, nome: p.titulo }; }
+  if (nome === "ajustar_horarios" && !a.minutos) throw new Error("0 minutos não muda nada. Para arrumar horários embolados use recalcular_horarios.");
+  if (nome !== "editar_partes" && nome !== "mover_parte") return a;
+  const its = await chk(c.sb.from("programa_itens").select("id,ordem,titulo").eq("evento_id", a.evento_id).is("pai_id", null).order("ordem"));
+  const acha = (o: number) => { const p = its.find((i: any) => i.ordem === o); if (!p) throw new Error(`Não existe parte com ordem ${o}. Ordens: ${its.map((i: any) => i.ordem + " " + i.titulo).join("; ")}`); return p; };
+  if (nome === "mover_parte") { const p = acha(a.ordem), d = a.depois_da_ordem ? acha(a.depois_da_ordem) : null; return { ...a, item_id: p.id, nome: p.titulo, depois_id: d?.id || null, depois_nome: d?.titulo || null }; }
+  if (!a.alteracoes?.length) throw new Error("Informe as alterações");
+  return { ...a, alteracoes: a.alteracoes.map((x: any) => { const p = acha(x.ordem); return { ...x, item_id: p.id, nome: p.titulo }; }) };
+}
+async function recalcular(c: Ctx, evento_id: string, de = 1, inicio?: string) {
+  const e = await evento(c, evento_id);
+  const its = await chk(c.sb.from("programa_itens").select("id,ordem,titulo,horario,duracao_min").eq("evento_id", e.id).is("pai_id", null).order("ordem"));
+  const hOk = (h: any) => /^\d{2}:\d{2}$/.test(h || "");
+  let prox: string | null = hOk(inicio) ? inicio! : null, n = 0; const sem: string[] = [];
+  for (const [k, i] of its.entries()) {
+    if (i.ordem < de) continue;
+    if (!prox) prox = hOk(i.horario) ? i.horario : k === 0 ? local(e.inicio).slice(11, 16) : null; // depois de parte sem duração, retoma do próximo horário que existir
+    if (prox && prox !== i.horario) { await chk(c.sb.from("programa_itens").update({ horario: prox }).eq("id", i.id)); n++; }
+    if (i.duracao_min == null && k < its.length - 1) sem.push(i.titulo);
+    prox = prox && i.duracao_min != null ? somaHora(prox, i.duracao_min) : null;
+  }
+  return { horarios_mudados: n, partes_sem_duracao: sem, termina: prox };
+}
 // toda chamada da IA passa por aqui: aplica as regras do administrador
 async function chamar(c: Ctx, nome: string, args: any): Promise<unknown> {
   if (!TOOLS.some(t => t.name === nome)) return { erro: "Ferramenta inexistente" };
   const pol = politicaDe(c, nome);
   c.chamadas?.push({ ferramenta: nome, politica: pol });
   if (pol === "bloqueado") return { erro: "Esta ação foi desativada pelo administrador. Explique à pessoa que ela precisa fazer isso pelo app." };
+  args = await preparar(c, nome, args);
   if (pol === "confirmar") {
     const ordem = (c.pendentes || []).length + 1;
     const resumo = resumoDe(nome, args);
@@ -138,10 +172,34 @@ async function executar(c: Ctx, nome: string, a: any): Promise<unknown> {
       return { criadas: criados };
     }
     case "editar_parte": {
-      const { item_id, ...resto } = a; const d = linhaParte({ titulo: resto.titulo, ...resto }); if (!resto.titulo) delete d.titulo;
+      const { item_id, nome: _n, ...resto } = a; const d = linhaParte({ titulo: resto.titulo, ...resto }); if (!resto.titulo) delete d.titulo;
       const r = await chk(sb.from("programa_itens").update(d).eq("id", item_id).select("titulo"));
       if (!r.length) throw new Error("Parte não encontrada ou sem permissão");
       c.acoes.push(`Alterou a parte ${r[0].titulo}`); return { ok: true };
+    }
+    case "editar_partes": {
+      for (const x of a.alteracoes) {
+        const id = x.item_id || (await chk(sb.from("programa_itens").select("id").eq("evento_id", a.evento_id).is("pai_id", null).eq("ordem", x.ordem).maybeSingle()))?.id;
+        const d = linhaParte(x); if (!x.titulo) delete d.titulo; if (!Object.keys(d).length) continue;
+        const r = id ? await chk(sb.from("programa_itens").update(d).eq("id", id).select("titulo")) : [];
+        if (!r.length) throw new Error(`Parte ${x.nome || x.ordem} não encontrada ou sem permissão`);
+      }
+      c.acoes.push(`Alterou ${a.alteracoes.length} parte(s)`);
+      if (!a.recalcular_horarios) return { alteradas: a.alteracoes.length };
+      const h = await recalcular(c, a.evento_id); c.acoes.push("Refez os horários em sequência" + (h.termina ? ` (termina às ${h.termina})` : ""));
+      return { alteradas: a.alteracoes.length, ...h };
+    }
+    case "recalcular_horarios": {
+      const h = await recalcular(c, a.evento_id, a.a_partir_da_ordem || 1, a.inicio);
+      c.acoes.push(`Refez os horários em sequência: ${h.horarios_mudados} mudaram` + (h.termina ? `, termina às ${h.termina}` : "") + (h.partes_sem_duracao.length ? `. Sem duração: ${h.partes_sem_duracao.join(", ")}` : "")); return h;
+    }
+    case "mover_parte": {
+      const its = await chk(sb.from("programa_itens").select("id,ordem,titulo").eq("evento_id", a.evento_id).is("pai_id", null).order("ordem"));
+      const id = a.item_id || its.find((i: any) => i.ordem === a.ordem)?.id, p = its.find((i: any) => i.id === id); if (!p) throw new Error("Parte não encontrada");
+      const depois = a.depois_id !== undefined ? a.depois_id : its.find((i: any) => i.ordem === a.depois_da_ordem)?.id;
+      const l = its.filter((i: any) => i.id !== id); l.splice(depois ? l.findIndex((i: any) => i.id === depois) + 1 : 0, 0, p);
+      for (const [k, i] of l.entries()) if (i.ordem !== k + 1) await chk(sb.from("programa_itens").update({ ordem: k + 1 }).eq("id", i.id));
+      c.acoes.push(`Moveu ${p.titulo}`); return { ok: true };
     }
     case "remover_parte": {
       const r = await chk(sb.from("programa_itens").delete().eq("id", a.item_id).select("titulo"));
