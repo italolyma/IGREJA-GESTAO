@@ -1078,7 +1078,7 @@ function Main({ uid }) {
 
   if (!ctx) return html`<div class="empty">Carregando…</div>`;
   const go = t => { location.hash = t; setTab(t); window.scrollTo(0, 0); };
-  const tabs = [["inicio", "M4 11l8-7 8 7v9h-5v-6H9v6H4z", "Início"], ["agenda", "M5 6h14v14H5zM5 10h14M9 3v4M15 3v4", "Agenda"], ["patrimonio", "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8", "Patrimônio"], ["pessoas", "M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-3 3-5 6-5s6 2 6 5M17 11a2.5 2.5 0 100-5M17 15c2 0 4 1.5 4 4", "Escala"], ["perfil", "M12 12a4 4 0 100-8 4 4 0 000 8zM5 20c0-3.5 3-6 7-6s7 2.5 7 6", "Perfil"]];
+  const tabs = [["inicio", "M4 11l8-7 8 7v9h-5v-6H9v6H4z", "Início"], ["agenda", "M5 6h14v14H5zM5 10h14M9 3v4M15 3v4", "Agenda"], ["patrimonio", "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8", "Patrimônio"], ["pessoas", "M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-3 3-5 6-5s6 2 6 5M17 11a2.5 2.5 0 100-5M17 15c2 0 4 1.5 4 4", "Escala"], ["perfil", "M12 12a4 4 0 100-8 4 4 0 000 8zM5 20c0-3.5 3-6 7-6s7 2.5 7 6", "Perfil"]].filter(t => t[0] !== "patrimonio" || VER_PATRIMONIO);
   const ev = eventoAberto && ctx.eventos.find(e => e.id === eventoAberto);
   const proxEv = ctx.eventos.find(e => new Date(e.inicio) >= Date.now() - 4 * 36e5) || ctx.eventos[ctx.eventos.length - 1];
   const pEv = painelEv ? ctx.eventos.find(e => e.id === painelEv) : (tab === "painel" ? proxEv : null);
@@ -1088,13 +1088,13 @@ function Main({ uid }) {
     ${faixaOff}
     <div class="top"><h1>IASD · Central de Imperatriz</h1></div>
     <main>
-      ${tab === "inicio" && html`<${Inicio} go=${go} />`}
+      ${(tab === "inicio" || tab === "patrimonio" && !VER_PATRIMONIO) && html`<${Inicio} go=${go} />`}
       ${tab === "agenda" && html`<${Agenda} />`}
-      ${tab === "patrimonio" && html`<${Patrimonio} />`}
+      ${VER_PATRIMONIO && tab === "patrimonio" && html`<${Patrimonio} />`}
       ${tab === "pessoas" && html`<${Equipes} />`}
       ${tab === "perfil" && html`<${Perfil} />`}
     </main>
-    <nav class="nav">${tabs.map(([k, ic, l]) => html`<button key=${k} class=${tab === k ? "on" : ""} onClick=${() => go(k)}><svg viewBox="0 0 24 24"><path d=${ic} /></svg>${l}</button>`)}</nav>
+    <nav class="nav">${tabs.map(([k, ic, l]) => html`<button key=${k} class=${tab === k || k === "inicio" && tab === "patrimonio" ? "on" : ""} onClick=${() => go(k)}><svg viewBox="0 0 24 24"><path d=${ic} /></svg>${l}</button>`)}</nav>
     ${ev && html`<${EventoDetalhe} ev=${ev} onClose=${() => setEventoAberto(null)} />`}
     ${pEv && html`<${PainelMidia} ev=${pEv} onClose=${() => { setPainelEv(null); if (tab === "painel") go("inicio"); }} />`}
     ${printEv && ctx.eventos.find(e => e.id === printEv) && html`<${PrintView} ev=${ctx.eventos.find(e => e.id === printEv)} onClose=${() => setPrintEv(null)} />`}
@@ -2524,7 +2524,8 @@ function PrintView({ ev, onClose }) {
     ${apar && html`<${AparenciaForm} onDraft=${setRasc} onClose=${() => setApar(false)} />`}</div>`;
 }
 
-/* ---------- patrimônio ---------- */
+/* ---------- patrimônio ---------- (escondido do menu; os dados continuam no banco. Para voltar: true) */
+const VER_PATRIMONIO = false;
 function Patrimonio() {
   const a = useApp();
   const [busca, setBusca] = useState(""); const [cat, setCat] = useState(""); const [est, setEst] = useState("");
@@ -3099,7 +3100,7 @@ function Equipes() {
           ${a.isAdmin && p.id !== a.uid ? html`<select style="width:auto" value=${p.papel} onChange=${e => a.run(sb.from("profiles").update({ papel: e.target.value }).eq("id", p.id), "Papel alterado")}>
             ${Object.entries(PAPEIS).filter(([k]) => k !== "dispositivo").map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select>` : html`<${Chip} k=${p.papel} map=${PAPEIS} />`}
         </div></div>`)}
-      ${a.isAdmin && html`<p class="mut">Líderes podem criar eventos, montar programas e cuidar do patrimônio. Na escala, o líder escolhido em cada equipe cuida só da equipe dele, e o admin cuida de todas.</p>`}
+      ${a.isAdmin && html`<p class="mut">Líderes podem criar eventos, montar programas. Na escala, o líder escolhido em cada equipe cuida só da equipe dele, e o admin cuida de todas.</p>`}
     `}
     ${editMin && html`<${MinisterioForm} m=${editMin} onClose=${() => setEditMin(null)} />`}
   `;

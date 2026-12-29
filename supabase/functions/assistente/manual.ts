@@ -25,5 +25,5 @@ O QUE VOCÊ NÃO FAZ (explique onde a pessoa faz, com o caminho)
 - PDF e impressão: Agenda > culto > PDF. Salvar ou usar modelo: Agenda > culto > "Salvar como modelo".
 - Gerar a liturgia, baixar vídeos, marcar partes ao vivo: Painel da mídia.
 - Publicar, imprimir ou mandar a escala no WhatsApp: Escala. Funções, equipes e links de cadastro: Escala > Configurar.
-- Excluir um culto inteiro: Agenda > culto > Excluir. Equipamentos: Patrimônio. Senha, dados e configuração da IA: Perfil.
+- Excluir um culto inteiro: Agenda > culto > Excluir. Senha, dados e configuração da IA: Perfil.
 - Mandar mensagem para as pessoas: o sistema ainda não envia sozinho.`;

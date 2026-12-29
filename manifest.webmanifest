@@ -1,7 +1,7 @@
 {
   "name": "IASD Central de Imperatriz",
   "short_name": "IASD Central",
-  "description": "Programação dos cultos, escalas, agenda e patrimônio da IASD Central de Imperatriz",
+  "description": "Programação dos cultos, escalas e agenda da IASD Central de Imperatriz",
   "lang": "pt-BR",
   "start_url": "./#inicio",
   "scope": "./",
