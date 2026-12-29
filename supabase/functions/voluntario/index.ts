@@ -18,7 +18,7 @@ Deno.serve(async req => {
     const b = await req.json();
     const token = String(b.token || "");
     if (!/^[a-f0-9]{64}$/.test(token)) return resp({ erro: "Link inválido" }, 400);
-    const { data: v } = await sb.from("voluntarios").select("id,nome,ativo").eq("token", token).maybeSingle();
+    const { data: v } = await sb.from("voluntarios").select("id,nome,ativo,grupo").eq("token", token).maybeSingle();
     if (!v || !v.ativo) return resp({ erro: "Este link não está mais ativo. Peça um novo ao líder da escala." }, 404);
 
     const estado = async () => {
@@ -29,7 +29,7 @@ Deno.serve(async req => {
       const { data: bl } = await sb.from("bloqueios").select("data,motivo").eq("voluntario_id", v.id).gte("data", hojeBR()).order("data");
       const escalas = (cel || []).map((c: any) => ({ id: c.id, status: c.status, motivo: c.motivo, funcao: c.funcao?.nome, evento: c.evento?.titulo, inicio: c.evento?.inicio }))
         .sort((x, y) => x.inicio.localeCompare(y.inicio));
-      return { nome: v.nome, escalas, bloqueios: bl || [] };
+      return { nome: v.nome, grupo: v.grupo, escalas, bloqueios: bl || [] };
     };
     const minhaCelula = async (id: string) => {
       const { data } = await sb.from("escala_celulas").select("id,evento:eventos(inicio)").eq("id", id).eq("voluntario_id", v.id).maybeSingle();
