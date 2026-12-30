@@ -510,6 +510,9 @@ details.mais summary::-webkit-details-marker{display:none}
 /* escala do mês */
 .escbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}.escbar .btn{width:auto}
 .g{flex:1;min-width:0}
+.sjt{container-type:inline-size;aspect-ratio:16/9;background:#000 center/cover;border-radius:10px;display:flex;align-items:center;justify-content:center;text-align:center;margin:6px 0;overflow:hidden}.sjt span{white-space:pre-line;font-weight:700;line-height:1.3;padding:.3em .6em}.sjt .cx{background:rgba(0,0,0,.5);border-radius:6px}
+.sjc{width:54px;height:34px;border-radius:8px;border:1px solid #cfcabd}.sjl{display:flex;align-items:center;gap:6px;padding:6px 4px;border-top:1px solid #e4dfd3;font-size:14px}.sjl span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}.sjl b{color:#8d8a80;font-size:12px;margin-right:4px}.sjl.on{background:#efe6d2}.sjl small{font-variant-numeric:tabular-nums}.sjl .ruim{color:#b3261e}
+.sjp{width:100%;margin-top:8px;padding:22px 12px;font-size:18px;touch-action:manipulation}.sjp small{display:block;font-weight:400;font-size:13px;opacity:.85;margin-top:4px}
 .ezgr{font-size:11px;font-weight:600;background:#efe6d2;color:#7a5c1e;border-radius:6px;padding:1px 6px;margin-left:4px}
 .ezabas{display:flex;gap:22px;border-bottom:1px solid var(--borda);margin:4px 0 14px}.ezabas button{border:0;background:none;padding:10px 0;font-weight:600;color:var(--mut);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px}.ezabas button.on{color:var(--azul);border-color:var(--ouro)}
 .ezmes{display:flex;align-items:center;justify-content:space-between;margin:0 0 12px}.ezmes h2{margin:0;font-size:21px}.ezmes h2::first-letter{text-transform:uppercase}.ezmes button{width:44px;height:44px;border:0;border-radius:50%;background:var(--card);font-size:22px;line-height:1;color:var(--azul);cursor:pointer}
@@ -1321,7 +1324,7 @@ function Programa({ ev }) {
   const itens = a.itens.filter(i => i.evento_id === ev.id);
   const gerais = a.anexos.filter(x => x.evento_id === ev.id && !x.item_id);
   const [editItem, setEditItem] = useState(null);
-  const [anexarEm, setAnexarEm] = useState(undefined);
+  const [anexarEm, setAnexarEm] = useState(undefined); const [slideEm, setSlideEm] = useState(null);
   const [conviteEm, setConviteEm] = useState(null);
   const [copiar, setCopiar] = useState(false);
   const [salvarM, setSalvarM] = useState(false);
@@ -1414,6 +1417,7 @@ function Programa({ ev }) {
                 ${podeEditar && html`<button onClick=${() => setEditItem(i)}>✏️ Editar parte</button>`}
                 ${a.isLider && html`<button onClick=${() => setNovoSub(i.id)}>🎵 Adicionar música / vídeo</button>`}
                 <button onClick=${() => setAnexarEm(i.id)}>📎 Arquivo ou link</button>
+                <button onClick=${() => setSlideEm(i.id)}><${Ico} n="musica" s=${15} /> Criar slide da música</button>
                 ${a.isLider && html`<button onClick=${() => setConviteEm(i)}>🔗 Link para alguém enviar o material</button>`}
                 ${a.isLider && html`<hr /><button onClick=${() => mover(i, -1)}>↑ Subir</button><button onClick=${() => mover(i, 1)}>↓ Descer</button>
                   <button onClick=${() => setEditItem({ evento_id: ev.id, titulo: "", depoisDe: i.id, ordem: i.ordem + 1, secao: "", horario: prevP[n].fim })}>＋ Inserir parte abaixo</button>
@@ -1438,6 +1442,7 @@ function Programa({ ev }) {
     </div>
     ${editItem && html`<${ItemForm} item=${editItem} onClose=${() => setEditItem(null)} />`}
     ${anexarEm !== undefined && html`<${AnexoForm} ev=${ev} itemId=${anexarEm} onClose=${() => setAnexarEm(undefined)} />`}
+    ${slideEm && html`<${SlideMusica} ev=${ev} itemId=${slideEm} onClose=${() => setSlideEm(null)} />`}
     ${conviteEm && html`<${ConviteSheet} ev=${ev} item=${conviteEm} onClose=${() => setConviteEm(null)} />`}
     ${copiar && html`<${CopiarPrograma} ev=${ev} onClose=${() => setCopiar(false)} />`}
     ${salvarM && html`<${SalvarModelo} ev=${ev} onClose=${() => setSalvarM(false)} />`}
@@ -1679,7 +1684,7 @@ async function urlArquivo(x, download) {
   if (error) throw error; return data.signedUrl;
 }
 
-const ACEITA_ARQ = "audio/*,video/*,image/*,application/pdf,.pdf,.mp3,.m4a,.wav,.aac,.ogg,.wma,.flac,.mp4,.mov,.mkv,.webm,.avi,.wmv,.ppt,.pptx,.pps,.ppsx,.key,.odp,.doc,.docx,.xls,.xlsx,.txt,.zip,.jpg,.jpeg,.png,.gif,.webp";
+const ACEITA_ARQ = "audio/*,video/*,image/*,application/pdf,.pdf,.mp3,.m4a,.wav,.aac,.ogg,.wma,.flac,.mp4,.mov,.mkv,.webm,.avi,.wmv,.slja,.ppt,.pptx,.pps,.ppsx,.key,.odp,.doc,.docx,.xls,.xlsx,.txt,.zip,.jpg,.jpeg,.png,.gif,.webp";
 function EnviarConvidado({ token }) {
   const [d, setD] = useState(null); const [erro, setErro] = useState("");
   const [tipo, setTipo] = useState("arquivo"); const [url, setUrl] = useState(""); const [titulo, setTitulo] = useState("");
@@ -1778,7 +1783,8 @@ function ConviteSheet({ ev, item, onClose }) {
 }
 
 function AnexoLinha({ x }) {
-  const a = useApp();
+  const a = useApp(); const [sl, setSl] = useState(null);
+  async function editarSlide() { try { const r = await fetch(await urlArquivo(x)); if (!r.ok) throw new Error("Não consegui abrir o slide"); setSl(await r.arrayBuffer()); } catch (e) { a.notify(e.message, true); } }
   async function abrir() {
     if (x.tipo === "link") return;
     try { window.open(await urlArquivo(x), "_blank"); } catch (e) { a.notify(e.message, true); }
@@ -1794,8 +1800,9 @@ function AnexoLinha({ x }) {
     <span>${x.tipo === "link" ? "🔗" : "📎"}</span>
     ${x.tipo === "link" ? html`<a href=${x.url} target="_blank" rel="noopener">${x.titulo}</a>` : html`<span class="lk" onClick=${abrir}>${x.titulo}</span>`}
     <span class="mut" style="font-size:11px">${x.tipo === "arquivo" ? kb(x.tamanho) + " · " : ""}${x.enviado_por ? a.nome(x.enviado_por).split(" ")[0] : (x.enviado_nome || "convidado")}</span>
+    ${pode && x.tipo === "arquivo" && /\.slja$/i.test(x.titulo) && html`<button class="lnk" onClick=${editarSlide}>editar</button>`}
     ${pode && html`<button class="ib" onClick=${remover}>🗑</button>`}
-  </div>${x.tipo === "link" && html`<${AvisoLink} url=${x.url} />`}`;
+  </div>${sl && html`<${SlideMusica} ev=${a.eventos.find(e => e.id === x.evento_id)} itemId=${x.item_id} abrir=${sl} onClose=${() => setSl(null)} />`}${x.tipo === "link" && html`<${AvisoLink} url=${x.url} />`}`;
 }
 
 const ehLinkYouTube = u => /^(https?:\/\/)?([a-z]+\.)?(youtube\.com|youtu\.be)\//i.test(u || "") && !/\/(@|channel\/|c\/|user\/|playlist)/i.test(u);
@@ -1851,6 +1858,130 @@ async function enviarArquivo(file, { evento_id, item_id, titulo, aoProgresso }) 
   if (up.error) throw up.error;
   const { error } = await sb.from("anexos").insert({ evento_id, item_id, tipo: "arquivo", titulo, storage_path: path, tamanho: file.size });
   if (error) { sb.storage.from("anexos").remove([path]); throw error; }
+}
+/* ---------- slide de música do Louvor JA (.slja) ---------- */
+// O .slja é um ZIP com slides.lja (INI em Windows-1252, "|" = quebra de linha), audio\ e imagens\.
+// "tempo" é a posição no áudio em BYTES (16 bits): por isso o arquivo precisa ter taxa e canais conhecidos.
+/*SLJA-INI*/
+const CP1252X = "€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ";
+const paraCP1252 = s => Uint8Array.from([...s.normalize("NFC")].map(c => { const n = c.codePointAt(0), k = CP1252X.indexOf(c); return n < 128 || n > 159 && n < 256 ? n : k >= 0 ? 128 + k : 63; }));
+const hms = s => [s / 3600, s / 60 % 60, s % 60].map(x => String(Math.floor(x)).padStart(2, "0")).join(":");
+// letra → slides: linha em branco separa; por > 0 divide cada estrofe em grupos de linhas sem deixar uma sozinha
+function dividirLetra(t, por) {
+  const est = t.replace(/\r/g, "").split(/\n[ \t]*\n+/).map(b => b.split("\n").map(l => l.trim()).filter(l => l && !/^[[(](refr[aã]o|coro|estrofe|ponte|verso|final|intro|instrumental|\d+x|bis).*[\])]$/i.test(l))).filter(b => b.length);
+  if (!por) return est.map(b => b.join("\n"));
+  return est.flatMap(b => { const o = []; for (let i = 0; i < b.length; i += por) o.push(b.slice(i, i + por)); if (por > 1 && o.length > 1 && o[o.length - 1].length === 1) { const u = o.pop(); o[o.length - 1].push(...u); } return o.map(x => x.join("\n")); });
+}
+// taxa e canais do MP3 ou WAV, direto do cabeçalho
+function formatoAudio(b) {
+  const s4 = i => String.fromCharCode(...b.subarray(i, i + 4)), v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  if (s4(0) === "RIFF" && s4(8) === "WAVE") { for (let i = 12; i + 8 < b.length;) { const n = v.getUint32(i + 4, true); if (s4(i) === "fmt ") return v.getUint16(i + 8, true) === 1 && v.getUint16(i + 22, true) === 16 ? { ext: "wav", canais: v.getUint16(i + 10, true), taxa: v.getUint32(i + 12, true) } : null; i += 8 + n + n % 2; } return null; }
+  let i = 0; if (s4(0).startsWith("ID3")) i = 10 + (b[6] << 21 | b[7] << 14 | b[8] << 7 | b[9]);
+  const cab = i => { if (b[i] !== 255 || (b[i + 1] & 224) !== 224) return null; const ver = b[i + 1] >> 3 & 3, cam = b[i + 1] >> 1 & 3, br = b[i + 2] >> 4, tx = b[i + 2] >> 2 & 3; if (ver === 1 || cam !== 1 || !br || br === 15 || tx === 3) return null;
+    const taxa = [44100, 48000, 32000][tx] / (ver === 3 ? 1 : ver === 2 ? 2 : 4), kbps = (ver === 3 ? [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320] : [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160])[br];
+    return { ext: "mp3", taxa, canais: b[i + 3] >> 6 === 3 ? 1 : 2, tam: Math.floor((ver === 3 ? 144 : 72) * kbps * 1000 / taxa) + (b[i + 2] >> 1 & 1) }; };
+  for (const fim = Math.min(b.length - 4, i + 200000); i < fim; i++) { const c = cab(i); if (c && cab(i + c.tam)) return c; }
+  return null;
+}
+// m = { titulo, slides:[{letra,tempo(s),imagem(índice)}], imagens:[Uint8Array jpeg], corImagem, cor, tam, caixa, audio:{bytes,ext,taxa,canais} }
+function gerarSlja(JSZip, m) {
+  const z = new JSZip(), op = { createFolders: false, compression: "DEFLATE", compressionOptions: { level: 6 } }, L = ["[Geral]", "slides=" + (m.slides.length + 1), "versao=27.0.186"];
+  if (m.audio) { L.push("url_musica=audio\\musica." + m.audio.ext, "audio=1"); } else L.push("audio=0");
+  const bloco = (n, tipo, letra, cor, tempo, img) => { L.push("", "[Slide:" + n + "]", "tipo=" + tipo); if (letra.trim() && letra.trim() !== "-") L.push("letra=" + letra.trim().replace(/\|/g, "/").replace(/\s*\n\s*/g, " |"));
+    L.push("fundo_letra=" + (m.caixa ? 1 : 0), "tamanho_letra=" + m.tam, "cor_letra=" + cor, "cor_fundo=#000000", "tamanho_letra_aux=10", "cor_letra_aux=#EFB400");
+    if (m.imagens[img]) L.push("imagem=imagens\\fundo" + (img + 1) + ".jpg"); L.push("imagem_posicao=5", "tempo=" + (m.audio ? Math.round(tempo * m.audio.taxa) * m.audio.canais * 2 : 0)); if (m.audio) L.push("tempo_hms=" + hms(tempo)); };
+  bloco(1, "CAPA", m.titulo, "#EFB400", 0, 0); m.slides.forEach((s, i) => bloco(i + 2, "LETRA", s.letra, m.cor, s.tempo || 0, s.imagem || 0));
+  m.imagens.forEach((b, i) => { if (i === 0 || m.slides.some(s => s.imagem === i)) z.file("imagens\\fundo" + (i + 1) + ".jpg", b, op); });
+  if (m.audio) z.file("audio\\musica." + m.audio.ext, m.audio.bytes, op);
+  z.file("slides.lja", paraCP1252(L.join("\r\n") + "\r\n\r\n"), op);
+  return z;
+}
+async function lerSlja(JSZip, dados) {
+  const z = await new JSZip().loadAsync(dados), arq = {}; z.forEach((n, f) => { arq[n.replace(/\\/g, "/").toLowerCase()] = f; });
+  const pega = n => n && arq[n.replace(/\\/g, "/").toLowerCase()]; if (!arq["slides.lja"]) throw new Error("Este arquivo não é um slide do Louvor JA");
+  const b = await arq["slides.lja"].async("uint8array"); let t; try { t = new TextDecoder("utf-8", { fatal: true }).decode(b); } catch (e) { t = new TextDecoder("windows-1252").decode(b); }
+  const s = {}; let k; for (const l of t.split(/\r?\n/)) { const m = l.match(/^\[(.+)\]$/), i = l.indexOf("="); if (m) s[k = m[1]] = {}; else if (k && i > 0) s[k][l.slice(0, i).trim()] = l.slice(i + 1).trim(); }
+  const g = s.Geral || {}, nomes = [], imagens = []; let audio = null; const fa = g.audio === "1" && pega(g.url_musica);
+  if (fa) { const by = await fa.async("uint8array"), f = formatoAudio(by); audio = { bytes: by, ...(f || { ext: (g.url_musica.match(/\w+$/) || ["mp3"])[0], taxa: 44100, canais: 2 }) }; }
+  const lista = []; for (let i = 1; i <= (+g.slides || 0); i++) { const x = s["Slide:" + i]; if (!x) continue; let im = nomes.indexOf(x.imagem); if (x.imagem && im < 0 && pega(x.imagem)) { im = nomes.push(x.imagem) - 1; imagens.push(await pega(x.imagem).async("uint8array")); }
+    lista.push({ capa: x.tipo === "CAPA", letra: (x.letra || "").split("|").map(l => l.trim()).join("\n"), tempo: audio ? (+x.tempo || 0) / (audio.taxa * audio.canais * 2) : 0, imagem: Math.max(0, im), cor: x.cor_letra, tam: +x.tamanho_letra, caixa: x.fundo_letra !== "0" }); }
+  const capa = lista[0] && lista[0].capa ? lista.shift() : null, p = lista.find(x => x.letra) || {};
+  return { titulo: capa ? capa.letra.replace(/\n/g, " ") : "", slides: lista, imagens, audio, cor: p.cor || "#FFFFFF", tam: p.tam || 18, caixa: p.caixa !== false };
+}
+/*SLJA-FIM*/
+const FUNDOS_SLIDE = [["Noite", "#0b1a3a", "#27467f"], ["Dourado", "#3a2206", "#b9812b"], ["Vinho", "#2a0712", "#7d2440"], ["Verde", "#07251b", "#2c6b50"], ["Preto", "#000000", "#000000"]];
+const jpegDe = cv => new Promise(ok => cv.toBlob(async b => ok(new Uint8Array(await b.arrayBuffer())), "image/jpeg", 0.88));
+async function fundoCor(c1, c2) { const cv = document.createElement("canvas"); cv.width = 1920; cv.height = 1080; const x = cv.getContext("2d"), g = x.createRadialGradient(960, 380, 100, 960, 540, 1250); g.addColorStop(0, c2); g.addColorStop(1, c1); x.fillStyle = g; x.fillRect(0, 0, 1920, 1080); return jpegDe(cv); }
+async function fundoImagem(file) { const bm = await createImageBitmap(file), cv = document.createElement("canvas"); cv.width = 1920; cv.height = 1080; const e = Math.max(1920 / bm.width, 1080 / bm.height); cv.getContext("2d").drawImage(bm, 960 - bm.width * e / 2, 540 - bm.height * e / 2, bm.width * e, bm.height * e); return jpegDe(cv); }
+// MP3 e WAV entram como estão; gravação do celular ou WhatsApp (m4a, ogg) vira MP3
+async function audioSlide(file, diz) {
+  const bytes = new Uint8Array(await file.arrayBuffer()), f = formatoAudio(bytes); if (f && f.canais <= 2 && !(f.ext === "wav" && bytes.length > 30e6)) return { bytes, ...f };
+  diz("Convertendo o áudio para MP3…"); await new Promise(r => setTimeout(r, 50));
+  if (!window.lamejs) await new Promise((ok, erro) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"; s.onload = ok; s.onerror = () => erro(new Error("Não consegui carregar o conversor de áudio")); document.head.appendChild(s); });
+  const ctx = new OfflineAudioContext(2, 1, 44100); let d; try { d = await ctx.decodeAudioData(bytes.slice().buffer); } catch (e) { throw new Error("Não consegui ler este áudio. Mande em MP3."); }
+  const i16 = c => { const x = d.getChannelData(Math.min(c, d.numberOfChannels - 1)), o = new Int16Array(x.length); for (let i = 0; i < x.length; i++) o[i] = Math.max(-1, Math.min(1, x[i])) * 32767; return o; };
+  const e = i16(0), r = i16(1), enc = new lamejs.Mp3Encoder(2, 44100, 192), ps = [];
+  for (let i = 0, n = 0; i < e.length; i += 1152, n++) { const p = enc.encodeBuffer(e.subarray(i, i + 1152), r.subarray(i, i + 1152)); if (p.length) ps.push(new Uint8Array(p)); if (n % 400 === 0) { diz("Convertendo o áudio: " + Math.round(i / e.length * 100) + "%"); await new Promise(q => setTimeout(q)); } }
+  ps.push(new Uint8Array(enc.flush())); const o = new Uint8Array(await new Blob(ps).arrayBuffer()); return { bytes: o, ext: "mp3", taxa: 44100, canais: 2 };
+}
+const relogio = s => Math.floor(s / 60) + ":" + (s % 60).toFixed(1).padStart(4, "0");
+function SlideMusica({ ev, itemId, abrir, onClose }) {
+  const a = useApp(); const item = a.itens.find(i => i.id === itemId) || (a.subs || []).find(i => i.id === itemId);
+  const [passo, setPasso] = useState(1); const [titulo, setTitulo] = useState(""); const [texto, setTexto] = useState(""); const [diz, setDiz] = useState("");
+  const [imgs, setImgs] = useState([]); const [imgDe, setImgDe] = useState({}); const [audio, setAudio] = useState(null); const [tempos, setTempos] = useState([]);
+  const [cor, setCor] = useState("#FFFFFF"); const [tam, setTam] = useState(18); const [caixa, setCaixa] = useState(true);
+  const [atual, setAtual] = useState(-1); const [gravando, setGravando] = useState(false); const [seg, setSeg] = useState(0); const au = useRef(); const mudou = useRef(false);
+  const slides = useMemo(() => dividirLetra(texto, 0), [texto]);
+  const urls = useMemo(() => imgs.map(b => URL.createObjectURL(new Blob([b], { type: "image/jpeg" }))), [imgs]); const urlAu = useMemo(() => audio && URL.createObjectURL(new Blob([audio.bytes], { type: audio.ext === "wav" ? "audio/wav" : "audio/mpeg" })), [audio]);
+  useEffect(() => () => urls.forEach(URL.revokeObjectURL), [urls]); useEffect(() => () => { urlAu && URL.revokeObjectURL(urlAu); }, [urlAu]);
+  const tenta = async f => { try { await f(); } catch (e) { a.notify(e.message, true); } setDiz(""); };
+  const carregar = dados => tenta(async () => { setDiz("Abrindo…"); const m = await lerSlja(await carregaJSZip(), dados), ls = m.slides; setTitulo(m.titulo); setTexto(ls.map(s => s.letra.split("\n").filter(l => l.trim()).join("\n") || "-").join("\n\n")); setTempos(ls.map(s => s.tempo)); setImgs(await Promise.all(m.imagens.map(b => fundoImagem(new Blob([b]))))); setImgDe(Object.fromEntries(ls.map((s, i) => [i, s.imagem]))); setAudio(m.audio); setCor(m.cor); setTam(m.tam); setCaixa(m.caixa); });
+  useEffect(() => { abrir ? carregar(abrir) : fundoCor(FUNDOS_SLIDE[0][1], FUNDOS_SLIDE[0][2]).then(b => setImgs([b])); }, []);
+  const trocaFundo = b => { mudou.current = true; setImgs(v => [b, ...v.slice(1)]); };
+  const fundoDoSlide = (i, f) => tenta(async () => { const b = await fundoImagem(f); setImgs(v => { setImgDe(d => ({ ...d, [i]: v.length })); return [...v, b]; }); });
+  const marcados = slides.filter((_, i) => tempos[i] > 0).length;
+  function proximo() { if (!au.current || au.current.paused) return; const t = au.current.currentTime, n = atual + 1; if (n >= slides.length) return; mudou.current = true; setTempos(v => { const o = slides.map((_, i) => v[i] || 0); o[n] = Math.round(t * 100) / 100; return o; }); setAtual(n); if (n === slides.length - 1) setGravando(false); }
+  function gravar(de) { const i = de || 0; setTempos(v => slides.map((_, k) => k < i ? v[k] || 0 : 0)); setAtual(i - 1); setGravando(true); au.current.currentTime = i ? Math.max(0, (tempos[i - 1] || 0)) : 0; au.current.play(); }
+  function anda() { const t = au.current.currentTime; setSeg(t); if (gravando) return; let n = -1; slides.forEach((_, i) => { if (tempos[i] > 0 && tempos[i] <= t + 0.03) n = i; }); setAtual(n); }
+  const ref = useRef(); ref.current = proximo;
+  useEffect(() => { if (!gravando) return; const k = e => { if (e.code !== "Space" && e.code !== "ArrowRight") return; e.preventDefault(); if (!e.repeat) ref.current(); }; const s = e => e.code === "Space" && e.preventDefault(); addEventListener("keydown", k); addEventListener("keyup", s); return () => { removeEventListener("keydown", k); removeEventListener("keyup", s); }; }, [gravando]);
+  const ajusta = (i, d) => { mudou.current = true; setTempos(v => v.map((t, k) => k === i ? Math.max(0.1, Math.round((t + d) * 100) / 100) : t)); };
+  const fora = slides.findIndex((_, i) => i > 0 && tempos[i] > 0 && tempos[i] <= (tempos[i - 1] || 0));
+  async function salvar(baixar) { await tenta(async () => {
+    if (!titulo.trim()) throw new Error("Coloque o nome da música"); if (!slides.length) throw new Error("Cole a letra da música");
+    if (audio && marcados < slides.length) throw new Error(`Falta marcar o tempo de ${slides.length - marcados} slide(s). Sem isso eles não trocam sozinhos.`); if (audio && fora >= 0) throw new Error(`O tempo do slide ${fora + 1} está antes do anterior`);
+    setDiz("Montando o arquivo…"); const z = gerarSlja(await carregaJSZip(), { titulo: titulo.trim(), slides: slides.map((letra, i) => ({ letra, tempo: tempos[i] || 0, imagem: imgDe[i] || 0 })), imagens: imgs, cor, tam, caixa, audio });
+    const nome = titulo.trim().replace(/[\\/:*?"<>|]/g, "_").slice(0, 80) + ".slja", file = new File([await z.generateAsync({ type: "blob" })], nome, { type: "application/octet-stream" });
+    if (baixar) { const l = document.createElement("a"); l.href = URL.createObjectURL(file); l.download = nome; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 9000); return; }
+    setDiz("Enviando…"); await enviarArquivo(file, { evento_id: ev.id, item_id: itemId, titulo: nome, aoProgresso: p => setDiz("Enviando " + p + "%") }); mudou.current = false; a.notify("Slide guardado em " + bonito(item ? item.titulo : ev.titulo)); await a.load(); onClose();
+  }); }
+  const fechar = () => { if (!mudou.current || confirm("Sair sem salvar o slide?")) onClose(); };
+  const n = Math.min(atual, slides.length - 1), bg = urls[n >= 0 ? imgDe[n] || 0 : 0];
+  const Tela = html`<div class="sjt" style=${{ backgroundImage: bg ? `url(${bg})` : "none" }}><span class=${caixa && slides[n] !== "-" ? "cx" : ""} style=${{ color: n < 0 ? "#EFB400" : cor, fontSize: tam * 0.3 + "cqw" }}>${n < 0 ? titulo || "Nome da música" : slides[n] === "-" ? "" : slides[n]}</span></div>`;
+  return html`<${Sheet} title=${"Slide da música" + (item ? ": " + bonito(item.titulo) : "")} onClose=${fechar}>
+    <div class="seg">${["Letra", "Fundo", "Áudio e tempo"].map((t, i) => html`<button key=${t} class=${passo === i + 1 ? "on" : ""} onClick=${() => { au.current && au.current.pause(); setGravando(false); setPasso(i + 1); }}>${i + 1}. ${t}</button>`)}</div>
+    <div class="card">
+    ${passo === 1 && html`<label>Nome da música</label><input value=${titulo} onInput=${e => { mudou.current = true; setTitulo(e.target.value); }} placeholder="Ex.: Clamo Jesus" />
+      <label>Letra</label><textarea rows="12" value=${texto} onInput=${e => { mudou.current = true; setTexto(e.target.value); }} placeholder="Cole a letra aqui"></textarea>
+      <div class="dica">Cada linha em branco começa um slide novo. Para um slide sem letra (parte instrumental), coloque só um traço: -</div>
+      <div class="row wrap" style="gap:6px;margin-top:8px"><span class="mut" style="font-size:13px">Dividir em</span>${[1, 2, 3, 4].map(k => html`<button key=${k} type="button" class="btn sm sec" disabled=${!texto.trim()} onClick=${() => { mudou.current = true; setTexto(dividirLetra(texto, k).join("\n\n")); }}>${k} ${k === 1 ? "linha" : "linhas"}</button>`)}<b class="g" style="text-align:right;font-size:13px">${slides.length} slides</b></div>
+      ${!abrir && html`<label>Já tem um pronto?</label><input type="file" accept=".slja" onChange=${e => e.target.files[0] && carregar(e.target.files[0])} />`}
+      <button class="btn" style="width:100%;margin-top:14px" disabled=${!slides.length} onClick=${() => setPasso(2)}>Continuar</button>`}
+    ${passo === 2 && html`${Tela}<label>Fundo da música toda</label><div class="row wrap" style="gap:6px">${FUNDOS_SLIDE.map(([t, c1, c2]) => html`<button key=${t} type="button" class="sjc" title=${t} aria-label=${"Fundo " + t} style=${{ background: `radial-gradient(${c2},${c1})` }} onClick=${async () => trocaFundo(await fundoCor(c1, c2))}></button>`)}</div>
+      <input type="file" accept="image/*" style="margin-top:8px" onChange=${e => { const f = e.target.files[0]; f && tenta(async () => trocaFundo(await fundoImagem(f))); }} />
+      <div class="row" style="gap:10px;margin-top:4px"><div class="g"><label>Cor da letra</label><input type="color" value=${cor} onInput=${e => setCor(e.target.value.toUpperCase())} style="height:40px;padding:4px" /></div><div class="g"><label>Tamanho</label><select value=${tam} onChange=${e => setTam(+e.target.value)}>${[...new Set([14, 16, 18, 20, 22, 24, tam])].sort((x, y) => x - y).map(k => html`<option key=${k} value=${k}>${k}</option>`)}</select></div></div>
+      <label class="row" style="gap:8px"><input type="checkbox" style="width:auto" checked=${caixa} onChange=${e => setCaixa(e.target.checked)} /> Faixa escura atrás da letra</label>
+      <details style="margin-top:10px"><summary>Fundo diferente em algum slide</summary>${slides.map((s, i) => html`<div key=${i} class="sjl"><span class="g" onClick=${() => setAtual(i)}><b>${i + 1}</b> ${s === "-" ? "(sem letra)" : s.split("\n")[0]}</span>${imgDe[i] ? html`<button class="btn sm sec" onClick=${() => setImgDe(d => ({ ...d, [i]: 0 }))}>Voltar</button>` : html`<label class="btn sm sec" style="margin:0">Trocar<input type="file" accept="image/*" style="display:none" onChange=${e => { const f = e.target.files[0]; if (f) { fundoDoSlide(i, f); setAtual(i); } }} /></label>`}</div>`)}</details>
+      <button class="btn" style="width:100%;margin-top:14px" onClick=${() => setPasso(3)}>Continuar</button>`}
+    ${passo === 3 && html`<label>Áudio ou playback (opcional)</label><input type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg" onChange=${e => { const f = e.target.files[0]; f && tenta(async () => { const x = await audioSlide(f, setDiz); mudou.current = true; setAudio(x); setTempos([]); setAtual(-1); }); }} />
+      <div class="dica">Sem áudio, o operador passa os slides na mão.</div>
+      ${audio && html`${Tela}<audio ref=${au} src=${urlAu} controls style="width:100%;margin-top:8px" onTimeUpdate=${anda} onSeeked=${anda} onEnded=${() => setGravando(false)}></audio>
+        ${gravando ? html`<button type="button" class="btn sjp" onClick=${e => { e.currentTarget.blur(); proximo(); }}>${atual + 1 < slides.length ? "Trocar slide" : "Pronto"}<small>${relogio(seg)} · toque aqui ou aperte Espaço quando começar: ${slides[atual + 1] === "-" ? "(sem letra)" : (slides[atual + 1] || "").split("\n")[0]}</small></button><button class="lnk" onClick=${() => { au.current.pause(); setGravando(false); }}>parar</button>`
+          : html`<button type="button" class="btn" style="width:100%;margin-top:8px" onClick=${() => gravar(0)}>${marcados ? "Marcar o tempo de novo" : "Tocar e marcar o tempo"}</button>`}
+        <div class="mut" style="font-size:13px;margin:8px 0 2px">${marcados} de ${slides.length} marcados. Para corrigir só um pedaço, toque em "daqui".</div>
+        ${slides.map((s, i) => html`<div key=${i} class=${"sjl" + (i === atual ? " on" : "")}><span class="g" onClick=${() => { if (tempos[i] > 0) { au.current.currentTime = tempos[i]; setAtual(i); } }}><b>${i + 1}</b> ${s === "-" ? "(sem letra)" : s.split("\n")[0]}</span>${tempos[i] > 0 && !gravando && html`<button class="ib" aria-label="Adiantar" onClick=${() => ajusta(i, -0.3)}>−</button><small class=${i === fora ? "ruim" : ""}>${relogio(tempos[i])}</small><button class="ib" aria-label="Atrasar" onClick=${() => ajusta(i, 0.3)}>+</button>`}${!gravando && marcados > 0 && html`<button class="lnk" onClick=${() => gravar(i)}>daqui</button>`}</div>`)}`}
+      <div class="row" style="gap:8px;margin-top:14px"><button class="btn g" disabled=${!!diz} onClick=${() => salvar(false)}>Salvar no culto</button><button class="btn sec" disabled=${!!diz} onClick=${() => salvar(true)}>Baixar</button></div>`}
+    ${diz && html`<div class="mut" role="status" style="margin-top:8px">${diz}</div>`}</div></${Sheet}>`;
 }
 function AnexoForm({ ev, itemId, onClose }) {
   const [pct, setPct] = useState("");
@@ -3282,6 +3413,7 @@ const ICO = {
   brilho: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z M19 3v4 M17 5h4",
   mic: "M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z M19 11a7 7 0 0 1-14 0 M12 18v3",
   parar: "M7 7h10v10H7z",
+  musica: "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
   clipe: "M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8",
   somOn: "M4 9v6h4l5 4V5L8 9z M16.5 8.5a5 5 0 0 1 0 7 M19 6a8.5 8.5 0 0 1 0 12",
   somOff: "M4 9v6h4l5 4V5L8 9z M17 9l5 6 M22 9l-5 6",
