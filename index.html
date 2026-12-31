@@ -1008,7 +1008,7 @@ function Main({ uid }) {
   const tmToast = useRef(null);
   const notify = useCallback((t, err, acao) => { setToast({ t, err, acao }); clearTimeout(tmToast.current); tmToast.current = setTimeout(() => setToast(null), acao ? 10000 : 3200); }, []);
   const [offline, setOffline] = useState(null); // { salvo: data da cópia } quando está usando a programação salva
-  const load = useCallback(async () => {
+  const buscar = useCallback(async () => {
     await enviarFila(notify);
     const desde = new Date(Date.now() - 60 * 864e5).toISOString();
     const todas = Promise.all([
@@ -1029,7 +1029,7 @@ function Main({ uid }) {
     const usarCopia = () => { const c = lsLe("cacheProg", null); if (c && c.uid === uid) { setD(comFila(c.d)); setOffline({ salvo: c.t }); return true; } return false; };
     // sem resposta rápida (internet caiu): mostra a cópia salva enquanto espera
     let q = await Promise.race([todas, new Promise(ok => setTimeout(() => ok(null), navigator.onLine ? 8000 : 1000))]);
-    if (!q) { usarCopia(); q = await todas; }
+    if (!q) { usarCopia(); q = await Promise.race([todas, new Promise(ok => setTimeout(() => ok(null), 25000))]); if (!q) return; }
     const err = q.find(r => r.error);
     if (err) {
       if (ehErroRede(err.error) && usarCopia()) return;
@@ -1040,13 +1040,23 @@ function Main({ uid }) {
     lsGrava("cacheProg", { uid, t: new Date().toISOString(), d: novo }); // cópia para usar sem internet
     setOffline(null); setD(comFila(novo));
   }, [notify, uid]);
+  // uma busca por vez: pedido que chega no meio vira uma só busca depois dela
+  const emCurso = useRef(null);
+  const load = useCallback(() => {
+    const c = emCurso.current; if (c) return c.prox = c.prox || c.p.catch(() => {}).then(() => load());
+    const o = {}; emCurso.current = o; o.p = buscar().finally(() => { if (emCurso.current === o) emCurso.current = null; }); return o.p;
+  }, [buscar]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { // internet voltou / outra janela marcou algo sem internet
     const on = () => load();
-    const st = e => { if (e.key === FILA || e.key === "cacheProg") load(); };
+    // a outra janela (barra flutuante) já buscou: usa a cópia dela. Buscar de novo aqui fazia as duas se chamarem sem parar
+    const st = e => {
+      if (e.key === FILA) return load();
+      if (e.key === "cacheProg") { const c = lsLe("cacheProg", null); if (c && c.uid === uid) { setOffline(null); setD(comFila(c.d)); } }
+    };
     addEventListener("online", on); addEventListener("storage", st);
     return () => { removeEventListener("online", on); removeEventListener("storage", st); };
-  }, [load]);
+  }, [load, uid]);
   useEffect(() => { if (!offline) return; const t = setInterval(load, 30000); return () => clearInterval(t); }, [offline, load]);
   useEffect(() => { // entrou pelo link de cadastro de uma equipe: vira membro dela
     (async () => {
